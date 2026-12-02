@@ -73,12 +73,13 @@ def test_a_bare_name_is_one_net_not_its_letters(ldo_copy):
     assert one == listed and any("VIN" in f for f in one), one
 
 
-def test_a_build_refuses_a_bad_review_before_placing(ldo_copy, capsys, monkeypatch):
-    """`place` and `verify` read REVIEW only after placing or routing."""
-    monkeypatch.setenv("BOARDWRIGHT_KICAD_CLI", "/nonexistent/kicad-cli")
+def test_a_build_refuses_a_bad_review_when_it_loads_board_py(ldo_copy):
+    """`place` and `verify` read REVIEW only after placing or routing; a build
+    loads board.py first, so it refuses there."""
+    from boardwright import build
     f = ldo_copy / "board.py"
     f.write_text(f.read_text(encoding="utf-8") + '\nREVIEW = {"near": [("C1.1", "U1.3")]}\n', encoding="utf-8")
     before = sorted(p.name for p in ldo_copy.iterdir())
-    assert main(["place", str(ldo_copy)]) == 64
-    assert "REVIEW near: entry ('C1.1', 'U1.3') is not (PAD, PAD, mm)" in capsys.readouterr().err
+    with pytest.raises(Usage, match=r"REVIEW near: entry \('C1.1', 'U1.3'\) is not \(PAD, PAD, mm\)"):
+        build.load(ldo_copy)
     assert sorted(p.name for p in ldo_copy.iterdir()) == before
