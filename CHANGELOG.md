@@ -7,6 +7,16 @@ the command line).
 
 ## [Unreleased]
 
+### Fixed
+- Every `existing` command and spec key that takes a net reads it as the
+  board stores it (`V{slash}IN`) or as KiCad's DRC report shows it (`V/IN`),
+  as `reroute` did since 0.17.4 (#233): `nets` patterns, `apply`'s RIPUP,
+  TRACKS, VIAS and ZONES, and the `review` keys, `ground` included. A shown
+  name matched nothing before, silently: RIPUP ripped up nothing, a TRACKS
+  entry drew copper on a phantom net, and `maxlen` passed a 13.65 mm net as
+  0 mm. A net the board doesn't have is now refused by `apply` before
+  anything is written, and fails `maxlen` and `skew`.
+
 ## [0.17.4] - 2026-11-28
 
 ### Fixed
