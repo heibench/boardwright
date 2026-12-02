@@ -41,8 +41,9 @@ def placement_review(b: Board, spec: dict, project=None) -> tuple[list[str], lis
     if not any(spec.get(k) for k in KEYS):
         return [], []
     from .placement import Clearance, _pad_shape
+    from .review import _ground
     from .route import net_classes
-    ground = spec.get("ground", ["GND"])
+    ground = _ground(b, spec)
     cls = net_classes(b, project)
     rule = lambda net: cls(net) or {"width": 0.2, "clearance": 0.2, "via": (0.6, 0.3)}  # noqa: E731
     lines, fails = [], []

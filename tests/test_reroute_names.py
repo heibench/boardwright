@@ -22,6 +22,8 @@ def test_a_shown_name_maps_to_the_stored_one():
 def test_the_stored_name_wins_with_a_note(capsys):
     """/ESTOP/D2 stored so is sheet ESTOP's label D2; the root's label ESTOP/D2,
     stored /ESTOP{slash}D2, shows the same way. The stored name is that net."""
+    from boardwright import netname
+    netname._noted.clear()                                              # the note is printed once per process
     known = {"/ESTOP{slash}D2", "/ESTOP/D2"}
     assert existing._board_net("/ESTOP/D2", known) == "/ESTOP/D2"
     assert "shows the same way" in capsys.readouterr().err

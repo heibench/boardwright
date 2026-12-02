@@ -121,6 +121,16 @@ multi-unit symbols, and placing and routing the parts a schematic change adds
     boardwright existing <project dir> reroute NET [NET ...] [--force]
     boardwright existing <project dir> update [NETLIST.net] [--body keep|library]
 
+A net is named as the board stores it (`/ESTOP{slash}D2`) or as KiCad's DRC
+report and XML netlist show it (`/ESTOP/D2`), in every command and spec key
+that takes one: `nets` patterns, `reroute`, `apply`'s RIPUP, TRACKS, VIAS and
+ZONES (`live apply`'s RIPUP, TRACKS and VIAS), and the `review` keys. A name stored exactly so
+is that net, with a note if another net shows the same way. A shown name two
+stored nets share is refused. A TRACKS, VIAS or ZONES net the board doesn't
+have is refused before anything is written, and `review`'s `maxlen` and `skew`
+fail one; a RIPUP name no net has rips up nothing, so `apply` stays
+repeatable.
+
 The project keeps its own schematic, libraries and rules. An optional
 `boardwright.py` beside the board holds `REVIEW`, `TRACKS`, `VIAS`, `ZONES`,
 `KEEPOUTS`, `TEXT`, plus `MOVE = {ref: (x, y, rot)}`, `RIPUP = [nets]` and

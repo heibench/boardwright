@@ -39,7 +39,7 @@ import sys
 import types
 from pathlib import Path
 
-from . import copper, env
+from . import copper, env, netname
 from . import dsn as dsn_
 from . import ses as ses_
 from .board import _write
@@ -112,7 +112,7 @@ def nets(d: Path, pattern: str) -> int:
     for p in b.pads:
         count[p.net] = count.get(p.net, 0) + 1
     for n in sorted(count):
-        if n and fnmatch.fnmatch(n, pattern):
+        if n and (fnmatch.fnmatch(n, pattern) or fnmatch.fnmatch(netname.shown(n), pattern)):    # stored or shown (#233)
             layers = sorted({t.layer for t in b.tracks if t.net == n})
             print(f"{n:<36}{count[n]:>4} pads {L.get(n, 0):>8.2f} mm {vias.get(n, 0):>3} vias  {'/'.join(layers)}")
     return 0
@@ -347,7 +347,8 @@ def remove_footprints(t: str, names: list[str], force: bool = False) -> tuple[st
 def apply(d: Path, force: bool = False) -> int:
     pcb, m = find(d), spec(d)
     env.warn_if_open_in_kicad(pcb)
-    copper.check_vias(m)
+    copper.check_vias(m)                            # malformed entries are usage errors first (#107)
+    _spec_nets(m, Board(pcb))
     rm = list(getattr(m, "REMOVE", []))
     if rm:
         original = pcb.read_text(encoding="utf-8")
@@ -500,36 +501,31 @@ def dedupe(text: str) -> tuple[str, int]:
 
 
 def _shown(net: str) -> str:
-    """A net's name as KiCad shows it, in its DRC report and XML netlist: {slash} as /."""
-    return net.replace("{slash}", "/")
+    return netname.shown(net)
 
 
 def _named(net: str, known: set[str]) -> str:
-    """How reroute prints a net: as KiCad shows it, unless another net shows the
-    same way, when the stored name is the one that types back in as this net."""
-    shown = _shown(net)
-    return shown if shown == net or not any(k != net and _shown(k) == shown for k in known) else net
+    return netname.named(net, known)
 
 
 def _board_net(name: str, known: set[str]) -> str:
-    """The board's own name for a net named as the board stores it
-    (/ESTOP{slash}D2) or as KiCad shows it in its DRC report and XML netlist
-    (/ESTOP/D2) (#223). The stored name wins: /ESTOP/D2 stored so (a label D2
-    on sheet ESTOP) is that net even when a root label ESTOP/D2, stored
-    /ESTOP{slash}D2, shows the same way; a note says so. A shown name two
-    stored nets share, neither stored so, is refused."""
-    same = sorted(k for k in known if k != name and _shown(k) == name)
-    if name in known:
-        if same:
-            print(f"note: {name!r} is the net stored so; {', '.join(map(repr, same))} shows the same way",
-                  file=sys.stderr)
-        return name
-    if len(same) == 1:
-        return same[0]
-    if same:
-        raise Usage(f"net {name!r} could be {' or '.join(repr(h) for h in same)}: name it as the board stores it "
-                    "(see `nets`). Nothing changed.")
-    raise Usage(f"no net {name!r} (see `nets`)")
+    return netname.resolve(name, known)
+
+
+def _spec_nets(m, b: Board) -> None:
+    """RIPUP, TRACKS, VIAS and ZONES name their nets as the board stores them or
+    as KiCad shows them (#233); each is put in the stored form. A TRACKS, VIAS
+    or ZONES net the board doesn't have is refused before anything is written:
+    it drew copper on a net of its own, with exit 0. A RIPUP name no net has
+    rips up nothing, as before, so a second apply after the rip still runs."""
+    known = {p.net for p in b.pads} | {t.net for t in b.tracks} | {z.net for z in b.zones}
+    if getattr(m, "RIPUP", None):                   # a net already ripped is not refused: apply stays repeatable
+        m.RIPUP = [netname.stored(n, known) for n in m.RIPUP]
+    for key in ("TRACKS", "VIAS", "ZONES"):
+        rows = getattr(m, key, None)
+        if rows:                                    # a malformed row is left for copper.check_* to name
+            setattr(m, key, [(netname.resolve(r[0], known, key), *r[1:]) if isinstance(r, (tuple, list)) and r
+                             and isinstance(r[0], str) and r[0] else r for r in rows])
 
 
 def reroute(d: Path, args: list[str]) -> int:

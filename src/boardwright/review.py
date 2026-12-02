@@ -43,9 +43,11 @@ from .model import Board, inside
 
 def crossings(b: Board, m) -> list[str]:
     """Foreign-net tracks that run inside a declared ZONES polygon on its layer."""
+    from . import netname
     out = []
+    allnets = _nets(b)
     for z in getattr(m, "ZONES", []):
-        net, layer, poly = z[0], z[1], z[2]
+        net, layer, poly = netname.stored(z[0], allnets), z[1], z[2]      # V/IN as V{slash}IN (#233)
         hits: dict[str, tuple[float, float]] = {}
         for t in b.tracks:
             if t.layer != layer or t.net == net:
@@ -253,7 +255,7 @@ def loop_check(b: Board, spec: dict) -> tuple[list[str], list[str]]:
       the back is on the way, and allowed.
     A cap with no pad on PIN's net or no ground pad cannot be judged, and fails."""
     lines, fails = [], []
-    ground = spec.get("ground", ["GND"])
+    ground = _ground(b, spec)
     planes = {z.net for z in b.zones if not z.keepout}
     for cap, pin, lim in spec.get("loop", []):
         pp = b.pad(pin)
@@ -321,7 +323,7 @@ def apart_check(b: Board, spec: dict) -> tuple[list[str], list[str]]:
     from .placement import Clearance
     cl = Clearance(b)
     lines, fails = [], []
-    names = lambda v: [v] if isinstance(v, str) else list(v)  # noqa: E731
+    names = lambda v: _expand(b, [v] if isinstance(v, str) else list(v))  # noqa: E731  (#233: V/IN as V{slash}IN)
     for quiet, noisy, lim in spec.get("apart", []):
         q, n = set(names(quiet)), set(names(noisy))
         qs = [it for it in cl.items if it[1] in q]
@@ -352,7 +354,7 @@ def apart_check(b: Board, spec: dict) -> tuple[list[str], list[str]]:
         lines.append(f"{label}: {d:.2f} mm ({qn} to {nn}, {where}) (>= {lim})")
         if d < lim:
             fails.append(f"{qn} comes within {d:.2f} mm of {nn} on {where}, near ({at.x:.1f}, {at.y:.1f}), limit {lim}")
-    ground = set(spec.get("ground", ["GND"]))
+    ground = set(_ground(b, spec))
     for ref, margin in spec.get("clear_under", []):
         yard = cl.fps.get(ref, (None, None, None, None))[3]
         if yard is None:
@@ -368,13 +370,26 @@ def apart_check(b: Board, spec: dict) -> tuple[list[str], list[str]]:
 
 
 def _expand(b: Board, names) -> list[str]:
-    """Net names; shell-style wildcards match the board's nets (hierarchical names on existing boards)."""
-    import fnmatch
-    allnets = {t.net for t in b.tracks} | {p.net for p in b.pads}
+    """Net names; shell-style wildcards match the board's nets (hierarchical names on existing boards).
+    A name or pattern may be the stored form (V{slash}IN) or KiCad's shown one (V/IN) (#233); a name
+    no net has is passed on as given, for each key to report."""
+    from . import netname
+    allnets = _nets(b)
     out = []
     for n in names:
-        out += sorted(x for x in allnets if fnmatch.fnmatchcase(x, n)) if any(c in n for c in "*?[") else [n]
+        out += sorted(x for x in allnets if netname.matches(x, n)) if any(c in n for c in "*?[") else [netname.stored(n, allnets)]
     return out
+
+
+def _nets(b: Board) -> set[str]:
+    return {t.net for t in b.tracks} | {p.net for p in b.pads} | {z.net for z in getattr(b, "zones", ())}
+
+
+def _ground(b: Board, spec: dict) -> list[str]:
+    """REVIEW "ground", each name in the board's stored form (#233)."""
+    from . import netname
+    allnets = _nets(b)
+    return [netname.stored(g, allnets) for g in spec.get("ground", ["GND"])]
 
 
 def review(pcb: Path, m) -> list[str]:
@@ -382,7 +397,9 @@ def review(pcb: Path, m) -> list[str]:
     b = Board(pcb)
     spec = getattr(m, "REVIEW", {})
     fails = []
-    declared = {(z[0], z[1]) for z in getattr(m, "ZONES", [])}
+    from . import netname
+    allnets_ = _nets(b)
+    declared = {(netname.stored(z[0], allnets_), z[1]) for z in getattr(m, "ZONES", [])}
     for z in b.zones:
         if z.keepout:
             continue
@@ -395,7 +412,7 @@ def review(pcb: Path, m) -> list[str]:
             if cov > 0.2 or layer in spec.get("coverage", {}):
                 tag += f", covers {cov:.0%} of the board"
             lim = spec.get("coverage", {}).get(layer)
-            if lim is not None and z.priority == 0 and z.net in spec.get("ground", ["GND"]) and cov < lim:
+            if lim is not None and z.priority == 0 and z.net in _ground(b, spec) and cov < lim:
                 fails.append(f"{z.net} pour on {layer} covers {cov:.0%} of the board, limit {lim:.0%}")
             print("   ", tag)
     fails += crossings(b, m)
@@ -411,10 +428,16 @@ def review(pcb: Path, m) -> list[str]:
             print("   ", ln)
         fails += ff
     L = b.net_lengths()
-    for net, lim in spec.get("maxlen", {}).items():
-        print(f"    len {net}: {L.get(net, 0):.2f} mm (<= {lim})")
+    from . import netname
+    allnets = _nets(b)
+    for given, lim in spec.get("maxlen", {}).items():
+        net = netname.stored(given, allnets)
+        if net not in allnets:                          # read as 0 mm, it passed (#233)
+            fails.append(f"maxlen {given}: no such net")
+            continue
+        print(f"    len {given}: {L.get(net, 0):.2f} mm (<= {lim})")
         if L.get(net, 0) > lim:
-            fails.append(f"net {net} is {L.get(net, 0):.2f} mm long, limit {lim}")
+            fails.append(f"net {given} is {L.get(net, 0):.2f} mm long, limit {lim}")
     for a, c, lim in spec.get("maxpath", []):
         r = b.route_path(a, c)
         print(f"    path {a} -> {c}: {('%.2f mm, %d via(s), %s' % (r[0], r[1], '/'.join(r[2]))) if r else 'no track path'} (<= {lim})")
@@ -431,12 +454,16 @@ def review(pcb: Path, m) -> list[str]:
         print(f"      spread {spread:.2f} mm (<= {tol})")
         if spread > tol:
             fails.append(f"matched paths differ by {spread:.2f} mm, limit {tol}: " + ", ".join(f"{a}->{c}" for a, c, _r in rs))
-    for a, c, lim in spec.get("skew", []):
+    for ga, gc, lim in spec.get("skew", []):
+        a, c = netname.stored(ga, allnets), netname.stored(gc, allnets)
+        if a not in allnets or c not in allnets:            # read as 0 mm, a missing net gave a false mismatch (#233)
+            fails.append(f"skew {ga}/{gc}: no such net {ga if a not in allnets else gc}")
+            continue
         d = abs(L.get(a, 0) - L.get(c, 0))
-        print(f"    skew {a}/{c}: {L.get(a, 0):.2f} vs {L.get(c, 0):.2f} = {d:.2f} mm (<= {lim})")
+        print(f"    skew {ga}/{gc}: {L.get(a, 0):.2f} vs {L.get(c, 0):.2f} = {d:.2f} mm (<= {lim})")
         if d > lim:
-            fails.append(f"{a}/{c} length mismatch {d:.2f} mm, limit {lim}")
-    ground = spec.get("ground", ["GND"])
+            fails.append(f"{ga}/{gc} length mismatch {d:.2f} mm, limit {lim}")
+    ground = _ground(b, spec)
     for nets, lim in spec.get("ref", []):
         nets = _expand(b, nets)
         for net, (bad, at) in off_reference(b, nets, ground).items():
