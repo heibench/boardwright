@@ -7,6 +7,8 @@ the command line).
 
 ## [Unreleased]
 
+## [0.17.6] - 2026-12-02
+
 ### Fixed
 - `-h` or `--help` anywhere in a command's arguments prints its usage and
   exits 64 before anything runs, as `CMD --help` already did (#242). After a
@@ -790,7 +792,8 @@ First public release.
 - `boardwright impedance` (IPC-2141 closed form) and `doctor`.
 - Seven example boards and specs for KiCad's own demo projects.
 
-[Unreleased]: https://github.com/heibench/boardwright/compare/v0.17.5...HEAD
+[Unreleased]: https://github.com/heibench/boardwright/compare/v0.17.6...HEAD
+[0.17.6]: https://github.com/heibench/boardwright/compare/v0.17.5...v0.17.6
 [0.17.5]: https://github.com/heibench/boardwright/compare/v0.17.4...v0.17.5
 [0.17.4]: https://github.com/heibench/boardwright/compare/v0.17.3...v0.17.4
 [0.17.3]: https://github.com/heibench/boardwright/compare/v0.17.2...v0.17.3
