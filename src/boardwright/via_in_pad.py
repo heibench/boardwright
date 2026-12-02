@@ -85,7 +85,8 @@ def via_in_pad_check(b, spec: dict) -> tuple[list[str], list[str]]:
     from .review import _expand
     known = {v.net for v in b.vias} | {t.net for t in b.tracks} | {p.net for p in b.pads}
     names, fails = [], []
-    for n in _expand(b, spec["via_in_pad"]):
+    given = spec["via_in_pad"]
+    for n in _expand(b, [given] if isinstance(given, str) else given):    # a name, not its letters (#249)
         if n in known:
             names.append(n)
         else:

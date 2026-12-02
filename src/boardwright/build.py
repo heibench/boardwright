@@ -30,6 +30,9 @@ KEEP = {"board.py", ".libmerge", "libs", "sym-lib-table", "fp-lib-table", "notes
 
 def load(board_dir: Path):
     m = env.load_source(board_dir / "board.py", "board_def")
+    from .review_spec import check
+    if hasattr(m, "REVIEW"):                        # before placing or routing, not after; None is off (#249)
+        m.REVIEW = check(m.REVIEW)
     if getattr(m, "LIBS", None):
         from .project import merge_libs
         merge_libs([(board_dir / p).resolve() for p in m.LIBS], board_dir)
