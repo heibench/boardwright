@@ -10,9 +10,8 @@ pad as `starved_thermal` when its spokes fall short; it does not say which
 piece of pour is at fault or where a via would join it. A piece with no pad at
 all is dead copper. A piece joined only through two or more pads (a two-layer
 board's pours tied by connector pins, say) is not judged here. Pads the
-piece's own track runs on to are named in the finding but not counted: they
-join it to the net only through other copper, and a connector pin's mate off
-the board is not copper here (#236).
+piece's own track runs on to are named in a finding, never counted: whether
+one joins the net through other copper is not judged here (#236).
 
 For each island this names the layer, its bounds and area, the pad it holds,
 and a spot inside it where a via of the net fits (the via's radius plus the
@@ -109,8 +108,6 @@ def islands(b, net: str, via: tuple[float, float] = (0.6, 0.3), clearance: float
             continue
         tracked = [p for p in pads if p.on(ly) and p not in held and any(    # a judged group is on ly alone
             tg.distance(pad_shape(p)) <= 1e-6 for tg in tracks.get(root(i), ()))]
-        if not held and len(tracked) == 1:      # fed through one pad by its own track: that pad is its one point
-            held, tracked = tracked, []
         inner = g.buffer(-(via[0] / 2 + clearance))
         spot = plane = None
         if not inner.is_empty:
@@ -149,7 +146,8 @@ def islands_check(b, spec: dict) -> tuple[list[str], list[str]]:
                     via = "no room for a via: remove it"
                 else:
                     via = f"a via at {f['spot']} joins it" + (f" to {f['plane']}" if f["plane"] else ", but no other layer has its fill there")
-                fails.append(f"{net} island on {where} connects to nothing: dead copper; {via}")
+                also = f"; its own track runs to {', '.join(f['tracked'])}" if f["tracked"] else ""   # (#236)
+                fails.append(f"{net} island on {where} connects to nothing: dead copper{also}; {via}")
                 continue
             if f["spot"] is None:                  # a sliver: no via fits, and too small to matter
                 lines.append(f"  {net} sliver on {where} through {', '.join(f['pads'])}: no room for a via")

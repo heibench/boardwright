@@ -10,11 +10,9 @@ the command line).
 ### Fixed
 - An `islands` failure names the pads the piece's own track runs on to,
   e.g. `… reaches the net only through J1.5; its own track also runs to
-  J1.10, NT1.2: …`. They aren't counted as a second point: they join the
-  piece to the net only through other copper, and a connector's mate off
-  the board isn't copper here (#236). A piece with no pad in its relief gap
-  whose own track reaches one pad is an island through that pad; it was
-  named dead copper, connected to nothing.
+  J1.10, NT1.2: …`, and dead copper does the same. They are named, never
+  counted, so verdicts are unchanged: a connector's mate off the board is
+  not copper here (#236).
 
 ## [0.17.7] - 2026-12-02
 
