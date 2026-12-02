@@ -8,13 +8,13 @@ the command line).
 ## [Unreleased]
 
 ### Fixed
-- `islands` failed a pour piece as reaching the net "only through" one pad
-  when its own track ran on to a second pad, so it joined the net at two
-  points (#236). Such a piece is now a report line naming both, not a
-  failure: on a slice board a 159.7 mm2 B.Cu piece held J1.5 by its relief
-  and ran on by a 1.5 mm track to J1.10. A piece with no pad in its relief
-  gap but one reached by its track is an island through that pad, not dead
-  copper.
+- An `islands` failure names the pads the piece's own track runs on to,
+  e.g. `… reaches the net only through J1.5; its own track also runs to
+  J1.10, NT1.2: …`. They aren't counted as a second point: they join the
+  piece to the net only through other copper, and a connector's mate off
+  the board isn't copper here (#236). A piece with no pad in its relief gap
+  whose own track reaches one pad is an island through that pad; it was
+  named dead copper, connected to nothing.
 
 ## [0.17.7] - 2026-12-02
 
