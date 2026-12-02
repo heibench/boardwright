@@ -115,7 +115,7 @@ def _run(argv: list[str]) -> int:
         print(root)
         return 0
     if cmd == "doctor":
-        if rest[:1] in (["-h"], ["--help"]):
+        if any(a in ("-h", "--help") for a in rest):
             raise Usage((doctor.__doc__ or "usage: boardwright doctor").strip())
         return doctor()
     if cmd not in _BUILD and cmd not in _MODULES:
