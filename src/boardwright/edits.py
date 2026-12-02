@@ -36,13 +36,18 @@ from .model import Board
 
 
 def from_spec(m, board: Board, project=None) -> dict:
+    from . import netname
+    nets = {p.net for p in board.pads} | {t.net for t in board.tracks} | {z.net for z in board.zones}
+    for key in ("TRACKS", "VIAS"):                      # one net named both ways must meet itself in check_tracks (#233)
+        rows = getattr(m, key, None)
+        if rows:
+            setattr(m, key, [(netname.stored(r[0], nets), *r[1:])
+                             if isinstance(r, (tuple, list)) and r and isinstance(r[0], str) else r for r in rows])
     copper.check_tracks(m)
     ox, oy = board.origin
     refs = {fp.reference for fp in board.footprints}
-    nets = {p.net for p in board.pads} | {t.net for t in board.tracks} | {z.net for z in board.zones}
     r = lambda v: round(v, 4)
     def need_net(n):                                    # stored or as KiCad shows it (#233)
-        from . import netname
         net = netname.stored(n, nets)
         if net not in nets:
             raise Usage(f"no net {n!r} on {board.path.name}")

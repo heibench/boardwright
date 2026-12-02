@@ -10,9 +10,9 @@ the command line).
 ### Fixed
 - Every command and spec key that takes a net reads it as the board stores
   it (`V{slash}IN`) or as KiCad's DRC report shows it (`V/IN`), as `reroute`
-  did since 0.17.4 (#233): `existing nets` patterns, `existing apply`'s and
-  `live apply`'s RIPUP, TRACKS, VIAS and ZONES, and the `review` keys, ZONES
-  and `ground` included. A shown name matched nothing before, silently:
+  did since 0.17.4 (#233): `existing nets` patterns, `existing apply`'s RIPUP,
+  TRACKS, VIAS and ZONES, `live apply`'s RIPUP, TRACKS and VIAS, and the
+  `review` keys, ZONES and `ground` included. A shown name matched nothing before, silently:
   RIPUP ripped up nothing, a TRACKS entry drew copper on a phantom net, and
   `maxlen` passed a 13.65 mm net as 0 mm. A TRACKS, VIAS or ZONES net the
   board doesn't have is now refused by `existing apply` before anything is

@@ -155,6 +155,36 @@ def test_live_and_edits_take_the_shown_name(slashed):
     assert {"op": "remove_routing", "nets": ["V{slash}IN"]} in ops["ops"]
 
 
+def test_edits_meets_one_net_named_both_ways(slashed):
+    """A track on V/IN through a via on V{slash}IN is one net; `edits` called
+    it a clash, exit 2 (#233 review)."""
+    from boardwright import edits
+    from boardwright.model import Board
+    m = SimpleNamespace(TRACKS=[("V/IN", [(20, 1), (22, 1)], 0.25, "F.Cu")], VIAS=[("V{slash}IN", 21, 1)])
+    ops = edits.from_spec(m, Board(slashed / PCB))["ops"]
+    assert {o["net"] for o in ops} == {"V{slash}IN"}, ops
+
+
+def test_edits_routes_ignore_the_ripped_net_by_its_shown_name(slashed, monkeypatch):
+    from boardwright import edits, route
+    from boardwright.model import Board
+    seen = {}
+    def expand(m, board, ignore, project=None):
+        seen["ignore"] = ignore
+        return [], []
+    monkeypatch.setattr(route, "expand", expand)
+    edits.from_spec(SimpleNamespace(RIPUP=["V/IN"]), Board(slashed / PCB))
+    assert seen["ignore"] == {"V{slash}IN"}
+
+
+def test_the_stored_name_note_prints_once(capsys):
+    from boardwright import netname
+    netname._noted.clear()
+    known = {"/A/B", "/A{slash}B"}
+    assert netname.stored("/A/B", known) == netname.stored("/A/B", known) == "/A/B"
+    assert capsys.readouterr().err.count("shows the same way") == 1
+
+
 def test_ripup_of_copper_only_net_runs_twice(ldo_copy, capsys):
     """A net with tracks and no pad: the first apply rips it up, and the second,
     with nothing of it left, still runs; it refused "no net" (#233 review)."""
