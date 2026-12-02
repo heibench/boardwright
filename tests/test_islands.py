@@ -183,12 +183,13 @@ def test_a_pad_its_own_track_runs_to_is_named_not_counted(tmp_path):
     assert any(f.startswith(FED + ": a via at (3.05, 3.0)") for f in fails), fails
 
 
-def test_dead_copper_names_the_pad_its_own_track_runs_to(tmp_path):
-    """No pad within the relief gap, one reached by its track: still dead
-    copper, as the pad joins nothing else; the pad is named (#236)."""
+def test_a_piece_holding_no_pad_names_the_pad_its_own_track_runs_to(tmp_path):
+    """No pad within the relief gap, one reached by its track: it still fails,
+    naming the pad, and isn't called dead copper, since that pad may have copper
+    of its own (#236)."""
     fails = islands_check(_own_pours(tmp_path, SQUARE, FAR, _test_pads(6.0), _track(3.0, 6.0)), {"islands": ["GND"]})[1]
-    assert any("(1.5, 2.0, 3.5, 4.0), 4.0 mm2 connects to nothing: dead copper; its own track runs to TP1.1; a via at"
-               in f for f in fails), fails
+    assert any("(1.5, 2.0, 3.5, 4.0), 4.0 mm2 holds no pad by its relief; its own track runs to TP1.1, not counted; "
+               "a via at" in f for f in fails), fails
 
 
 def test_a_pad_on_the_other_layer_under_the_track_is_not_reached(tmp_path):

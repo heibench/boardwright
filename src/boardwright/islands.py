@@ -146,8 +146,9 @@ def islands_check(b, spec: dict) -> tuple[list[str], list[str]]:
                     via = "no room for a via: remove it"
                 else:
                     via = f"a via at {f['spot']} joins it" + (f" to {f['plane']}" if f["plane"] else ", but no other layer has its fill there")
-                also = f"; its own track runs to {', '.join(f['tracked'])}" if f["tracked"] else ""   # (#236)
-                fails.append(f"{net} island on {where} connects to nothing: dead copper{also}; {via}")
+                what = ("connects to nothing: dead copper" if not f["tracked"] else              # (#236)
+                        f"holds no pad by its relief; its own track runs to {', '.join(f['tracked'])}, not counted")
+                fails.append(f"{net} island on {where} {what}; {via}")
                 continue
             if f["spot"] is None:                  # a sliver: no via fits, and too small to matter
                 lines.append(f"  {net} sliver on {where} through {', '.join(f['pads'])}: no room for a via")
