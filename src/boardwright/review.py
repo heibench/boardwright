@@ -389,13 +389,16 @@ def _ground(b: Board, spec: dict) -> list[str]:
     """REVIEW "ground", each name in the board's stored form (#233)."""
     from . import netname
     allnets = _nets(b)
-    return [netname.stored(g, allnets) for g in spec.get("ground", ["GND"])]
+    given = spec.get("ground", ["GND"])
+    return [netname.stored(g, allnets) for g in ([given] if isinstance(given, str) else given)]   # "GND" was G, N, D (#249)
 
 
 def review(pcb: Path, m) -> list[str]:
     """Returns failures; prints a short report."""
-    b = Board(pcb)
     spec = getattr(m, "REVIEW", {})
+    from .review_spec import check
+    check(spec)                                     # before anything is read or judged (#249)
+    b = Board(pcb)
     fails = []
     from . import netname
     allnets_ = _nets(b)
@@ -465,7 +468,7 @@ def review(pcb: Path, m) -> list[str]:
             fails.append(f"{ga}/{gc} length mismatch {d:.2f} mm, limit {lim}")
     ground = _ground(b, spec)
     for nets, lim in spec.get("ref", []):
-        nets = _expand(b, nets)
+        nets = _expand(b, [nets] if isinstance(nets, str) else nets)   # a name, not its letters (#249)
         for net, (bad, at) in off_reference(b, nets, ground).items():
             print(f"    ref {net}: {bad:.2f} mm with no {'/'.join(ground)} reference (<= {lim})" + (f", first near {at}" if at else ""))
             if bad > lim:
