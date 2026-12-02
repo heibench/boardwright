@@ -41,15 +41,18 @@ def from_spec(m, board: Board, project=None) -> dict:
     refs = {fp.reference for fp in board.footprints}
     nets = {p.net for p in board.pads} | {t.net for t in board.tracks} | {z.net for z in board.zones}
     r = lambda v: round(v, 4)
-    def need_net(n):
-        if n not in nets:
+    def need_net(n):                                    # stored or as KiCad shows it (#233)
+        from . import netname
+        net = netname.stored(n, nets)
+        if net not in nets:
             raise Usage(f"no net {n!r} on {board.path.name}")
-        return n
+        return net
     ops = []
     if getattr(m, "ROUTES", None) and getattr(m, "MOVE", None):
         raise Usage("ROUTES are worked out on the board as it is; apply the MOVE first, then route in a second edit")
     from .route import expand
-    rtracks, rvias = expand(m, board, ignore=set(getattr(m, "RIPUP", [])), project=project)
+    rip_given = list(getattr(m, "RIPUP", []))
+    rtracks, rvias = expand(m, board, ignore={need_net(n) for n in rip_given}, project=project)
     for ref, pos in getattr(m, "MOVE", {}).items():
         if ref not in refs:
             raise Usage(f"no footprint {ref!r} on {board.path.name}")
@@ -57,7 +60,7 @@ def from_spec(m, board: Board, project=None) -> dict:
         if len(pos) > 2 and pos[2] is not None:
             op["rotation"] = pos[2]
         ops.append(op)
-    rip = [need_net(n) for n in getattr(m, "RIPUP", [])]
+    rip = [need_net(n) for n in rip_given]
     if rip:
         ops.append({"op": "remove_routing", "nets": rip})
     for v in list(getattr(m, "VIAS", [])) + rvias:

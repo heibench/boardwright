@@ -43,9 +43,11 @@ from .model import Board, inside
 
 def crossings(b: Board, m) -> list[str]:
     """Foreign-net tracks that run inside a declared ZONES polygon on its layer."""
+    from . import netname
     out = []
+    allnets = _nets(b)
     for z in getattr(m, "ZONES", []):
-        net, layer, poly = z[0], z[1], z[2]
+        net, layer, poly = netname.stored(z[0], allnets), z[1], z[2]      # V/IN as V{slash}IN (#233)
         hits: dict[str, tuple[float, float]] = {}
         for t in b.tracks:
             if t.layer != layer or t.net == net:
@@ -395,7 +397,9 @@ def review(pcb: Path, m) -> list[str]:
     b = Board(pcb)
     spec = getattr(m, "REVIEW", {})
     fails = []
-    declared = {(z[0], z[1]) for z in getattr(m, "ZONES", [])}
+    from . import netname
+    allnets_ = _nets(b)
+    declared = {(netname.stored(z[0], allnets_), z[1]) for z in getattr(m, "ZONES", [])}
     for z in b.zones:
         if z.keepout:
             continue

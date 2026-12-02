@@ -12,6 +12,8 @@ import sys
 
 from .errors import Usage
 
+_noted: set[str] = set()
+
 
 def shown(net: str) -> str:
     """A net's name as KiCad shows it, in its DRC report and XML netlist: {slash} as /."""
@@ -27,7 +29,8 @@ def stored(name: str, known: set[str]) -> str:
     returned as given, for the caller to judge."""
     same = sorted(k for k in known if k != name and shown(k) == name)
     if name in known:
-        if same:
+        if same and name not in _noted:                 # once per name, not once per review key
+            _noted.add(name)
             print(f"note: {name!r} is the net stored so; {', '.join(map(repr, same))} shows the same way",
                   file=sys.stderr)
         return name

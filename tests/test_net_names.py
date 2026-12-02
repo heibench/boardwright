@@ -34,20 +34,28 @@ def test_nets_lists_a_net_by_its_shown_name(slashed, capsys):
     assert capsys.readouterr().out.startswith("V{slash}IN")
 
 
-def test_ripup_takes_the_shown_name(slashed, capsys):
+def _segments_on(d, net):
+    from boardwright import copper
+    t = (d / PCB).read_text(encoding="utf-8")
+    return sum(1 for s, e in copper.blocks(t, ("segment",)) if f'(net "{net}")' in t[s:e])
+
+
+def test_ripup_takes_the_shown_name_and_stays_repeatable(slashed, capsys):
+    """RIPUP V/IN rips V{slash}IN's tracks; a second apply, the net now bare,
+    runs again rather than refusing."""
+    assert _segments_on(slashed, "V{slash}IN") > 0
     _spec(slashed, 'RIPUP = ["V/IN"]\n')
     assert main(["existing", str(slashed), "apply"]) == 0
     out = capsys.readouterr().out
-    n = int(out.split("ripped up ")[1].split()[0])
-    assert n > 0, out
-    assert '(net "V{slash}IN")' not in "".join(ln for ln in (slashed / PCB).read_text(encoding="utf-8").splitlines()
-                                              if "(segment" in ln)
+    assert int(out.split("ripped up ")[1].split()[0]) > 0, out
+    assert _segments_on(slashed, "V{slash}IN") == 0
+    assert main(["existing", str(slashed), "apply"]) == 0
 
 
 @pytest.mark.parametrize("spec", [
-    'RIPUP = ["NOPE"]\n',
     'TRACKS = [("NOPE", [(1, 1), (2, 1)], 0.25, "F.Cu")]\n',
     'VIAS = [("NOPE", 1, 1)]\n',
+    'ZONES = [("NOPE", "B.Cu", [(20, 2), (24, 2), (24, 4), (20, 4)])]\n',
 ])
 def test_an_unknown_net_is_refused_and_nothing_written(slashed, capsys, spec):
     before = (slashed / PCB).read_bytes()
@@ -58,10 +66,32 @@ def test_an_unknown_net_is_refused_and_nothing_written(slashed, capsys, spec):
 
 
 def test_a_track_on_the_shown_name_goes_on_the_stored_net(slashed):
+    before = _segments_on(slashed, "V{slash}IN")
     _spec(slashed, 'TRACKS = [("V/IN", [(1, 1), (2, 1)], 0.25, "F.Cu")]\n')
     assert main(["existing", str(slashed), "apply"]) == 0
-    t = (slashed / PCB).read_text(encoding="utf-8")
-    assert '"V/IN"' not in t
+    assert _segments_on(slashed, "V{slash}IN") == before + 1
+    assert '"V/IN"' not in (slashed / PCB).read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("entry", ["5", '{"net": "GND"}', '"GND"', "(5, 1, 1)"])
+def test_a_malformed_via_is_still_a_usage_error(slashed, capsys, entry):
+    """#107: named as such, exit 64, not an internal error from the name lookup."""
+    _spec(slashed, f"VIAS = [{entry}]\n")
+    assert main(["existing", str(slashed), "apply"]) == 64
+    assert "is not (net, x, y" in capsys.readouterr().err
+
+
+def test_a_declared_zone_on_the_shown_name_is_judged_as_its_net(slashed):
+    """review read ZONES unmapped: a V/IN polygon filled as V{slash}IN in zero
+    pieces passed, and V{slash}IN's own tracks were 'routed through' it."""
+    _spec(slashed, 'ZONES = [("V/IN", "B.Cu", [(20, 2), (24, 2), (24, 4), (20, 4)])]\n')
+    assert main(["existing", str(slashed), "apply"]) == 0
+    from boardwright import existing as ex
+    fails = review(slashed / PCB, ex.spec(slashed))
+    assert any("must fill as one piece" in f for f in fails), fails
+    _spec(slashed, 'ZONES = [("V/IN", "F.Cu", [(-50, -50), (250, -50), (250, 250), (-50, 250)])]\n')
+    fails = review(slashed / PCB, ex.spec(slashed))
+    assert not any("V{slash}IN is routed through" in f for f in fails), fails
 
 
 def _review(d, keys):
@@ -96,3 +126,44 @@ def test_ground_names_take_the_shown_form(slashed):
     from boardwright.model import Board
     from boardwright.review import _ground
     assert _ground(Board(slashed / PCB), {"ground": ["V/IN", "GND"]}) == ["V{slash}IN", "GND"]
+
+
+@pytest.fixture
+def slashed_ground(ldo_copy):
+    """The LDO example with GND stored as G{slash}ND."""
+    f = ldo_copy / PCB
+    f.write_text(f.read_text(encoding="utf-8").replace('"GND"', '"G{slash}ND"'), encoding="utf-8")
+    return ldo_copy
+
+
+def test_coverage_and_ref_take_a_shown_ground(slashed_ground):
+    """ground = ["G/ND"]: coverage judges the G{slash}ND pour, and ref finds it
+    under VIN; unmapped, coverage judged no pour and ref found no reference."""
+    fails = _review(slashed_ground, {"ground": ["G/ND"], "coverage": {"B.Cu": 1.0}})
+    assert any(f.startswith("G{slash}ND pour on B.Cu covers") for f in fails), fails
+    mapped = _review(slashed_ground, {"ground": ["G/ND"], "ref": [(["VIN"], 0.0)]})
+    raw = _review(slashed_ground, {"ground": ["NOPE"], "ref": [(["VIN"], 0.0)]})
+    assert mapped != raw, (mapped, raw)
+
+
+def test_live_and_edits_take_the_shown_name(slashed):
+    """`live apply` and `edits` read the same spec names; RIPUP V/IN was
+    'no net' there."""
+    from boardwright import edits
+    from boardwright.model import Board
+    ops = edits.from_spec(SimpleNamespace(RIPUP=["V/IN"]), Board(slashed / PCB))
+    assert {"op": "remove_routing", "nets": ["V{slash}IN"]} in ops["ops"]
+
+
+def test_ripup_of_copper_only_net_runs_twice(ldo_copy, capsys):
+    """A net with tracks and no pad: the first apply rips it up, and the second,
+    with nothing of it left, still runs; it refused "no net" (#233 review)."""
+    from boardwright import copper
+    f = ldo_copy / PCB
+    t = f.read_text(encoding="utf-8")
+    s, e = next((s, e) for s, e in copper.blocks(t, ("segment",)) if '(net "LED_A")' in t[s:e])
+    f.write_text(t[:s] + t[s:e].replace('(net "LED_A")', '(net "ORPHAN")') + t[e:], encoding="utf-8")
+    _spec(ldo_copy, 'RIPUP = ["ORPHAN"]\n')
+    assert main(["existing", str(ldo_copy), "apply"]) == 0
+    assert "ripped up 1 " in capsys.readouterr().out
+    assert main(["existing", str(ldo_copy), "apply"]) == 0

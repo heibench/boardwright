@@ -30,6 +30,7 @@ passes and DRC shows nothing new since `baseline`".
 
 from __future__ import annotations
 
+import fnmatch
 import json
 import math
 import re
@@ -111,7 +112,7 @@ def nets(d: Path, pattern: str) -> int:
     for p in b.pads:
         count[p.net] = count.get(p.net, 0) + 1
     for n in sorted(count):
-        if n and netname.matches(n, pattern):                   # stored or as KiCad shows it (#233)
+        if n and (fnmatch.fnmatch(n, pattern) or fnmatch.fnmatch(netname.shown(n), pattern)):    # stored or shown (#233)
             layers = sorted({t.layer for t in b.tracks if t.net == n})
             print(f"{n:<36}{count[n]:>4} pads {L.get(n, 0):>8.2f} mm {vias.get(n, 0):>3} vias  {'/'.join(layers)}")
     return 0
@@ -346,8 +347,8 @@ def remove_footprints(t: str, names: list[str], force: bool = False) -> tuple[st
 def apply(d: Path, force: bool = False) -> int:
     pcb, m = find(d), spec(d)
     env.warn_if_open_in_kicad(pcb)
+    copper.check_vias(m)                            # malformed entries are usage errors first (#107)
     _spec_nets(m, Board(pcb))
-    copper.check_vias(m)
     rm = list(getattr(m, "REMOVE", []))
     if rm:
         original = pcb.read_text(encoding="utf-8")
@@ -513,17 +514,18 @@ def _board_net(name: str, known: set[str]) -> str:
 
 def _spec_nets(m, b: Board) -> None:
     """RIPUP, TRACKS, VIAS and ZONES name their nets as the board stores them or
-    as KiCad shows them (#233); each is put in the stored form, and a net the
-    board doesn't have is refused before anything is written. A track on an
-    unknown name drew copper on a net of its own, and RIPUP of one ripped up
-    nothing, both with exit 0."""
+    as KiCad shows them (#233); each is put in the stored form. A TRACKS, VIAS
+    or ZONES net the board doesn't have is refused before anything is written:
+    it drew copper on a net of its own, with exit 0. A RIPUP name no net has
+    rips up nothing, as before, so a second apply after the rip still runs."""
     known = {p.net for p in b.pads} | {t.net for t in b.tracks} | {z.net for z in b.zones}
-    if getattr(m, "RIPUP", None):
-        m.RIPUP = [netname.resolve(n, known, "RIPUP") for n in m.RIPUP]
+    if getattr(m, "RIPUP", None):                   # a net already ripped is not refused: apply stays repeatable
+        m.RIPUP = [netname.stored(n, known) for n in m.RIPUP]
     for key in ("TRACKS", "VIAS", "ZONES"):
         rows = getattr(m, key, None)
-        if rows:
-            setattr(m, key, [(netname.resolve(r[0], known, key) if r[0] else r[0], *r[1:]) for r in rows])
+        if rows:                                    # a malformed row is left for copper.check_* to name
+            setattr(m, key, [(netname.resolve(r[0], known, key), *r[1:]) if isinstance(r, (tuple, list)) and r
+                             and isinstance(r[0], str) and r[0] else r for r in rows])
 
 
 def reroute(d: Path, args: list[str]) -> int:
