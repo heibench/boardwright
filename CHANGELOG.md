@@ -7,6 +7,15 @@ the command line).
 
 ## [Unreleased]
 
+### Fixed
+- `islands` failed a pour piece as reaching the net "only through" one pad
+  when its own track ran on to a second pad, so it joined the net at two
+  points (#236). Such a piece is now a report line naming both, not a
+  failure: on a slice board a 159.7 mm2 B.Cu piece held J1.5 by its relief
+  and ran on by a 1.5 mm track to J1.10. A piece with no pad in its relief
+  gap but one reached by its track is an island through that pad, not dead
+  copper.
+
 ## [0.17.7] - 2026-12-02
 
 ### Fixed

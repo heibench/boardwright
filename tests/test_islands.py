@@ -1,6 +1,7 @@
 """REVIEW "islands": pour pieces cut off from the rest of their net (#150).
-rp2040_min's F.Cu GND pour has a pocket around D2.1 that reaches the net only
-through D2.1's thermal spokes; the origin of its file coordinates is (118.5, 82)."""
+rp2040_min's F.Cu GND pour has a pocket around D2.1 that holds D2.1 by its
+thermal spokes, and D2.1's own track runs through it on to J2.2: reported, not
+failed (#236). The origin of its file coordinates is (118.5, 82)."""
 
 from types import SimpleNamespace
 
@@ -13,7 +14,7 @@ from boardwright.review import review
 RP = BOARDS / "rp2040_min" / "rp2040_min.kicad_pcb"
 LDO = BOARDS / "ldo_breakout" / "ldo_breakout.kicad_pcb"
 BUCK = BOARDS / "tps54202_buck" / "tps54202_buck.kicad_pcb"
-D2 = "GND island on F.Cu (45.8, 34.7, 48.2, 35.8), 1.58 mm2 reaches the net only through D2.1: a via at (47.02, 35.21) joins it to B.Cu"
+D2 = "  GND piece on F.Cu (45.8, 34.7, 48.2, 35.8), 1.58 mm2 reaches the net through D2.1, and by its own track through J2.2: not failed"
 
 
 def _board(tmp_path, src, add=""):
@@ -31,9 +32,10 @@ def _via(x, y):
             f'\t\t(net "GND")\n\t\t(uuid "00000000-0000-0000-0000-000000000300")\n\t)\n')
 
 
-def test_an_island_is_named_with_a_via_spot(tmp_path):
+def test_a_pocket_whose_own_track_reaches_a_second_pad_is_reported_not_failed(tmp_path):
+    """It was failed as reaching the net only through D2.1 (#236)."""
     lines, fails = islands_check(_board(tmp_path, RP), {"islands": ["GND"]})
-    assert D2 in fails
+    assert D2 in lines and not any("D2.1" in f for f in fails), (lines, fails)
     assert lines[0] == "islands GND: 4"
 
 
@@ -43,9 +45,6 @@ def test_a_sliver_too_small_for_a_via_is_reported_not_failed(tmp_path):
     assert not any("J1.SH" in f for f in fails)
 
 
-def test_a_via_at_the_spot_joins_the_island(tmp_path):
-    fails = islands_check(_board(tmp_path, RP, _via(47.02, 35.21)), {"islands": ["GND"]})[1]
-    assert D2 not in fails and not any("D2.1" in f for f in fails)
 
 
 def _zone(layer, x0, y0, x1, y1, n):
@@ -107,9 +106,9 @@ def test_a_net_poured_on_one_layer_cannot_be_judged(tmp_path):
 
 
 def test_review_runs_the_islands_check(tmp_path):
-    b = _board(tmp_path, RP)
+    b = _own_pours(tmp_path, SQUARE, FAR)
     fails = review(b.path, SimpleNamespace(REVIEW={"islands": ["GND"]}))
-    assert D2 in fails
+    assert any("(1.5, 2.0, 3.5, 4.0), 4.0 mm2 connects to nothing" in f for f in fails), fails
 
 
 def _pad_under(x, y):
@@ -148,3 +147,58 @@ def test_overlapping_fills_of_the_net_are_one_copper(tmp_path):
     b = _own_pours(tmp_path, SQUARE, FAR, over, under, _via(6.0, 3.0))
     assert not any("(1.5, 2.0, 3.5, 4.0)" in f for f in islands_check(b, {"islands": ["GND"]})[1])
 
+
+
+
+def _test_pads(*xs):
+    """GND SMD pads TP1, TP2, ... on F.Cu at board (x, 3), beside SQUARE."""
+    out = ""
+    for n, x in enumerate(xs):
+        out += (f'\t(footprint "Test:Pad" (layer "F.Cu") (uuid "00000000-0000-0000-0000-00000000060{n}") (at {x + 118.5:g} {3 + 82:g})\n'
+                f'\t\t(property "Reference" "TP{n + 1}" (at 0 0 0) (layer "F.SilkS") (uuid "00000000-0000-0000-0000-00000000061{n}"))\n'
+                f'\t\t(pad "1" smd rect (at 0 0) (size 0.8 0.8) (layers "F.Cu" "F.Mask") (net "GND") '
+                f'(uuid "00000000-0000-0000-0000-00000000062{n}"))\n\t)\n')
+    return out
+
+
+def _track(x0, x1):
+    """A GND F.Cu track along y = 3 from board x0 to x1."""
+    return (f'\t(segment (start {x0 + 118.5:g} {3 + 82:g}) (end {x1 + 118.5:g} {3 + 82:g}) (width 0.25) (layer "F.Cu") '
+            f'(net "GND") (uuid "00000000-0000-0000-0000-000000000630"))\n')
+
+
+# TP1 at x 4.0 sits within the relief gap of SQUARE (x 1.5 to 3.5); TP2 at x 6.0 is clear of it
+FED = "GND island on F.Cu (1.5, 2.0, 3.5, 4.0), 4.0 mm2 reaches the net only through TP1.1: a via at (3.05, 3.0) joins it"
+
+
+def test_a_pocket_fed_through_one_pad_and_its_own_track_is_an_island(tmp_path):
+    """TP2 lies 2 mm past the track's end: near it, not reached by it."""
+    fails = islands_check(_own_pours(tmp_path, SQUARE, FAR, _test_pads(4.0, 6.0), _track(3.0, 4.0)),
+                          {"islands": ["GND"]})[1]
+    assert any(f.startswith(FED) for f in fails), fails
+
+
+def test_a_via_at_the_spot_joins_the_island(tmp_path):
+    under = _zone("B.Cu", 1, 1.5, 4, 4.5, 3)
+    b = _own_pours(tmp_path, SQUARE, FAR, under, _test_pads(4.0), _track(3.0, 4.0))
+    assert any(f.startswith(FED) and f.endswith("joins it to B.Cu") for f in islands_check(b, {"islands": ["GND"]})[1])
+    b = _own_pours(tmp_path, SQUARE, FAR, under, _test_pads(4.0), _track(3.0, 4.0), _via(3.05, 3.0))
+    assert not any("(1.5, 2.0, 3.5, 4.0)" in f for f in islands_check(b, {"islands": ["GND"]})[1])
+
+
+def test_a_piece_whose_own_track_reaches_a_second_pad_is_reported_not_failed(tmp_path):
+    """SQUARE holds TP1 by its relief, and its own track runs on through TP1 to
+    TP2: joined at two points. It failed as an island through TP1 (#236)."""
+    lines, fails = islands_check(_own_pours(tmp_path, SQUARE, FAR, _test_pads(4.0, 6.0), _track(3.0, 6.0)),
+                                 {"islands": ["GND"]})
+    assert ("  GND piece on F.Cu (1.5, 2.0, 3.5, 4.0), 4.0 mm2 reaches the net through TP1.1, and by its own "
+            "track through TP2.1: not failed") in lines, lines
+    assert not any("(1.5, 2.0, 3.5, 4.0)" in f for f in fails), fails
+
+
+def test_a_piece_fed_only_by_its_own_track_is_an_island_through_that_pad(tmp_path):
+    """No pad within the relief gap, one reached by its track: that pad is its
+    one point. It was named dead copper, connected to nothing."""
+    fails = islands_check(_own_pours(tmp_path, SQUARE, FAR, _test_pads(6.0), _track(3.0, 6.0)), {"islands": ["GND"]})[1]
+    assert any("(1.5, 2.0, 3.5, 4.0), 4.0 mm2 reaches the net only through TP1.1" in f for f in fails), fails
+    assert not any("(1.5, 2.0, 3.5, 4.0), 4.0 mm2 connects to nothing" in f for f in fails), fails

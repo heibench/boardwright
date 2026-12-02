@@ -9,7 +9,10 @@ at most: a single point, the thermal spokes of that pad. KiCad reports such a
 pad as `starved_thermal` when its spokes fall short; it does not say which
 piece of pour is at fault or where a via would join it. A piece with no pad at
 all is dead copper. A piece joined only through two or more pads (a two-layer
-board's pours tied by connector pins, say) is not judged here.
+board's pours tied by connector pins, say) is not judged here. A piece that
+holds one pad by its relief and runs on by its own track to another pad is
+reported, not failed (#236): it is joined at two points, yet it may still be
+the pocket behind a starved_thermal at the first.
 
 For each island this names the layer, its bounds and area, the pad it holds,
 and a spot inside it where a via of the net fits (the via's radius plus the
@@ -93,6 +96,10 @@ def islands(b, net: str, via: tuple[float, float] = (0.6, 0.3), clearance: float
         # via over no fill on the far side joins nothing there (#170)
         reach.setdefault(root(i), set()).update(ls if kind != "via" else ())
     pads = [p for p in b.pads if p.net == net]
+    tracks: dict[int, list] = {}                # by group: the tracks a piece's own copper runs on to
+    for i, (ls, g, kind) in enumerate(items):
+        if kind == "track":
+            tracks.setdefault(root(i), []).append((ls, g))
     out = []
     for i, (ly, g) in enumerate(pieces):
         if len(reach[root(i)]) > 1:
@@ -100,6 +107,10 @@ def islands(b, net: str, via: tuple[float, float] = (0.6, 0.3), clearance: float
         held = [p for p in pads if p.on(ly) and g.distance(pad_shape(p)) <= GAP]
         if len(held) > 1:                       # joined at two or more points: not an island
             continue
+        tracked = [p for p in pads if p.on(ly) and p not in held and any(
+            ly in tl and tg.distance(pad_shape(p)) <= 1e-6 for tl, tg in tracks.get(root(i), ()))]
+        if not held and len(tracked) == 1:      # fed through one pad by its own track: that pad is its one point
+            held, tracked = tracked, []
         inner = g.buffer(-(via[0] / 2 + clearance))
         spot = plane = None
         if not inner.is_empty:
@@ -110,7 +121,7 @@ def islands(b, net: str, via: tuple[float, float] = (0.6, 0.3), clearance: float
         x0, y0, x1, y1 = g.bounds
         out.append({"layer": ly, "bounds": (round(x0, 1), round(y0, 1), round(x1, 1), round(y1, 1)),
                     "area": round(g.area, 2), "pads": [f"{p.ref}.{p.num}" for p in held],
-                    "spot": spot, "plane": plane})
+                    "tracked": [f"{p.ref}.{p.num}" for p in tracked], "spot": spot, "plane": plane})
     return out
 
 
@@ -133,6 +144,11 @@ def islands_check(b, spec: dict) -> tuple[list[str], list[str]]:
         lines.append(f"islands {net}: {len(found)}")
         for f in found:
             where = f"{f['layer']} {f['bounds']}, {f['area']} mm2"
+            if f["tracked"]:                       # joined at two points, one of them by its own track (#236)
+                first = f"through {', '.join(f['pads'])}, and " if f["pads"] else ""
+                lines.append(f"  {net} piece on {where} reaches the net {first}by its own track through "
+                             f"{', '.join(f['tracked'])}: not failed")
+                continue
             if not f["pads"]:
                 if f["spot"] is None:
                     via = "no room for a via: remove it"
