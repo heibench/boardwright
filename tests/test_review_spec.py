@@ -108,3 +108,18 @@ def test_what_main_read_is_still_read():
 def test_a_key_set_to_none_is_off_in_a_review(ldo_copy):
     with_none = review_mod.review(ldo_copy / PCB, SimpleNamespace(REVIEW={"segments": None, "near": None}))
     assert with_none == review_mod.review(ldo_copy / PCB, SimpleNamespace(REVIEW={}))
+
+
+def test_a_build_drops_a_key_set_to_none(ldo_copy):
+    """`place` reads m.REVIEW after loading; `"near": None` there was a TypeError."""
+    from boardwright import build
+    f = ldo_copy / "board.py"
+    f.write_text(f.read_text(encoding="utf-8") + '\nREVIEW = {"near": None, "orient": [("C1", "U1.3")]}\n',
+                 encoding="utf-8")
+    assert build.load(ldo_copy).REVIEW == {"orient": [("C1", "U1.3")]}
+
+
+def test_only_coverage_takes_none_for_a_layer():
+    review_spec.check({"coverage": {"B.Cu": None}})
+    with pytest.raises(Usage, match="REVIEW maxlen"):
+        review_spec.check({"maxlen": {"VIN": None}})
