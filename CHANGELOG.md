@@ -7,6 +7,8 @@ the command line).
 
 ## [Unreleased]
 
+## [0.17.7] - 2026-12-02
+
 ### Fixed
 - A `REVIEW` key boardwright doesn't know, or an entry of the wrong shape, is
   refused (exit 64) before anything is judged, naming the key, the entry and
@@ -806,7 +808,8 @@ First public release.
 - `boardwright impedance` (IPC-2141 closed form) and `doctor`.
 - Seven example boards and specs for KiCad's own demo projects.
 
-[Unreleased]: https://github.com/heibench/boardwright/compare/v0.17.6...HEAD
+[Unreleased]: https://github.com/heibench/boardwright/compare/v0.17.7...HEAD
+[0.17.7]: https://github.com/heibench/boardwright/compare/v0.17.6...v0.17.7
 [0.17.6]: https://github.com/heibench/boardwright/compare/v0.17.5...v0.17.6
 [0.17.5]: https://github.com/heibench/boardwright/compare/v0.17.4...v0.17.5
 [0.17.4]: https://github.com/heibench/boardwright/compare/v0.17.3...v0.17.4
