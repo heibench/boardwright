@@ -83,3 +83,28 @@ def test_a_build_refuses_a_bad_review_when_it_loads_board_py(ldo_copy):
     with pytest.raises(Usage, match=r"REVIEW near: entry \('C1.1', 'U1.3'\) is not \(PAD, PAD, mm\)"):
         build.load(ldo_copy)
     assert sorted(p.name for p in ldo_copy.iterdir()) == before
+
+
+@pytest.mark.parametrize("spec,said", [
+    ({"bends": 5}, "REVIEW bends: 5 is not a list of (NETS, [KIND, ...])"),
+    ({"maxlen": {"GND": 1.0, "VIN": "x"}}, "REVIEW maxlen: {'GND': 1.0, 'VIN': 'x'} is not {NET: mm, ...}"),
+    ([("near", 1)], "REVIEW is list, not a dict"),
+    ({"chain": [("J1.1", {"R1"}, "U1.1")]}, "REVIEW chain: entry"),
+])
+def test_a_wrong_container_is_refused(spec, said):
+    with pytest.raises(Usage) as e:
+        review_spec.check(spec)
+    assert said in str(e.value), e.value
+
+
+def test_what_main_read_is_still_read():
+    """Sets where names are iterated, None or False for a key that is off, and
+    a coverage layer at None (reported, not judged) all ran before #249."""
+    spec = {"segments": [({"VIN"}, 5)], "near": {("C1.1", "U1.3", 4.0)}, "bends": [("*", {"acute"})],
+            "ground": {"GND"}, "coverage": {"B.Cu": None}, "fab": None, "tidy": None, "via_gnd": False}
+    assert review_spec.check(spec) == {k: spec[k] for k in ("segments", "near", "bends", "ground", "coverage")}
+
+
+def test_a_key_set_to_none_is_off_in_a_review(ldo_copy):
+    with_none = review_mod.review(ldo_copy / PCB, SimpleNamespace(REVIEW={"segments": None, "near": None}))
+    assert with_none == review_mod.review(ldo_copy / PCB, SimpleNamespace(REVIEW={}))

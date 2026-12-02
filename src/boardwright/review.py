@@ -397,7 +397,7 @@ def review(pcb: Path, m) -> list[str]:
     """Returns failures; prints a short report."""
     spec = getattr(m, "REVIEW", {})
     from .review_spec import check
-    check(spec)                                     # before anything is read or judged (#249)
+    spec = check(spec)                              # before anything is read or judged; None is off (#249)
     b = Board(pcb)
     fails = []
     from . import netname
