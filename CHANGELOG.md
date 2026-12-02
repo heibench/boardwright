@@ -12,7 +12,7 @@ the command line).
   exits 64 before anything runs, as `CMD --help` already did (#242). After a
   step it was read as an argument: `existing DIR apply --help` ran `apply`,
   `existing DIR reroute --help` looked for a net named `--help`, and
-  `gen DIR --help` built the board, deleting any file the build doesn't keep,
+  `gen DIR --help` built the board, deleting any file or folder the build doesn't keep,
   `boardwright.py` among them. A net or file named `-h` or `--help` can no
   longer be passed as an argument; a file still can as `./-h`.
 

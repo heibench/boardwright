@@ -38,3 +38,4 @@ def test_help_after_a_step_prints_usage_without_running(args, ldo_copy, monkeypa
     text = cap.out + cap.err
     assert f"boardwright {args[0]}" in text and "'--help'" not in text and "'-h'" not in text, text
     assert tree() == before
+    assert not (ldo_copy / "boardwright_out").exists()
