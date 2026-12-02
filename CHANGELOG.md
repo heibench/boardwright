@@ -7,6 +7,17 @@ the command line).
 
 ## [Unreleased]
 
+### Fixed
+- A `REVIEW` key boardwright doesn't know, or an entry of the wrong shape, is
+  refused (exit 64) before anything is judged, naming the key, the entry and
+  the shape it takes, or the closest known key (#249). A wrong shape was
+  Python's own error and "internal error", exit 2, and an unknown key was
+  ignored, so a misspelt check never ran and the review passed. A build
+  checks `REVIEW` when it loads `board.py`, before placing or routing.
+- A single net name where `ground`, `tidy`, `via_in_pad` or a `ref` entry
+  takes a list is that net, as it already was for the other keys:
+  `"ground": "GND"` was the nets G, N and D (#249).
+
 ## [0.17.6] - 2026-12-02
 
 ### Fixed
