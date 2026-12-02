@@ -7,6 +7,8 @@ the command line).
 
 ## [Unreleased]
 
+## [0.17.5] - 2026-12-01
+
 ### Fixed
 - Every command and spec key that takes a net reads it as the board stores
   it (`V{slash}IN`) or as KiCad's DRC report shows it (`V/IN`), as `reroute`
@@ -779,7 +781,8 @@ First public release.
 - `boardwright impedance` (IPC-2141 closed form) and `doctor`.
 - Seven example boards and specs for KiCad's own demo projects.
 
-[Unreleased]: https://github.com/heibench/boardwright/compare/v0.17.4...HEAD
+[Unreleased]: https://github.com/heibench/boardwright/compare/v0.17.5...HEAD
+[0.17.5]: https://github.com/heibench/boardwright/compare/v0.17.4...v0.17.5
 [0.17.4]: https://github.com/heibench/boardwright/compare/v0.17.3...v0.17.4
 [0.17.3]: https://github.com/heibench/boardwright/compare/v0.17.2...v0.17.3
 [0.17.2]: https://github.com/heibench/boardwright/compare/v0.17.1...v0.17.2
