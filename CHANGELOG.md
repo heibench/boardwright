@@ -7,6 +7,13 @@ the command line).
 
 ## [Unreleased]
 
+### Fixed
+- `-h` or `--help` anywhere in a command's arguments prints its usage and
+  exits 64 before anything runs, as `CMD --help` already did (#242). After a
+  step it was read as an argument: `existing DIR apply --help` ran `apply`,
+  `existing DIR reroute --help` looked for a net named `--help`, and
+  `gen DIR --help` built the board.
+
 ## [0.17.5] - 2026-12-01
 
 ### Fixed

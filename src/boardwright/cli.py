@@ -120,11 +120,14 @@ def _run(argv: list[str]) -> int:
         return doctor()
     if cmd not in _BUILD and cmd not in _MODULES:
         raise Usage(f"unknown command {cmd!r}\n{__doc__}")
-    if cmd in _MODULES and rest and rest[0] in ("-h", "--help"):     # its usage, before anything runs (#146)
+    build_usage = f"usage: boardwright {cmd} DIR, where DIR holds a board.py"
+    if any(a in ("-h", "--help") for a in rest):     # its usage, before anything runs (#146), after a step too (#242)
+        if cmd in _BUILD:
+            raise Usage(build_usage)
         doc = importlib.import_module(f".{_MODULES[cmd]}", __package__).__doc__
         raise Usage((doc or f"usage: boardwright {cmd} ...").strip())
     if cmd in _BUILD and not (rest and (Path(rest[0]) / "board.py").exists()):
-        raise Usage(f"usage: boardwright {cmd} DIR, where DIR holds a board.py")
+        raise Usage(build_usage)
     if cmd == "pins" and not rest:
         raise Usage("usage: boardwright pins LIB:SYMBOL [LIB:FOOTPRINT] [--libs DIR ...]")
     from . import env
