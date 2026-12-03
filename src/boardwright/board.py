@@ -147,7 +147,10 @@ _CHAMFER = {"top_left": "bottom_left", "bottom_left": "top_left", "top_right": "
 
 def _mirror_text(item: str) -> str:
     """A text item with `mirror` added to its justification, as on the back."""
-    es, ee = copper.blocks(item, ("effects",))[0]
+    blocks = copper.blocks(item, ("effects",))
+    if not blocks and "(effects" not in item:   # placed text with no effects: KiCad mirrors back text all the same
+        return item[:item.rstrip().rfind(")")] + " (effects (justify mirror))" + item[item.rstrip().rfind(")"):]
+    es, ee = blocks[0]
     eff = item[es:ee]
     j = re.search(r"\(justify([^()]*)\)", eff)
     if j:
@@ -185,6 +188,10 @@ def flip(fp: str) -> str:
         item = re.sub(r"\((layers?) ([^()]*)\)", lambda m: f"({m.group(1)} {_flip_layers(m.group(2))})", item)
         if kind in ("pad", "property", "fp_text"):
             a = re.search(r"\(at ([-\d.]+) ([-\d.]+)(?: ([-\d.]+))?\)", item)
+            if a is None:                       # a property KiCad keeps with no place, such as ki_fp_filters
+                out.append(fp[last:s] + item)
+                last = e
+                continue
             ang = float(a.group(3) or 0)
             new = 2 * r - ang if kind == "pad" else round((180 + 2 * r - ang) % 360, 6) % 360
             tail = f" {copper.num(new)}" if a.group(3) or new else ""
