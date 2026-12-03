@@ -27,13 +27,15 @@ def test_a_property_with_no_place_is_carried_over_unchanged():
     assert out.replace(BARE, "", 1) == flip(fp)
 
 
-def test_a_placed_property_with_no_effects_is_moved_not_mirrored():
-    """A hidden property can carry a place and a layer but no text effects;
-    _mirror_text raised IndexError on it."""
+def test_a_placed_property_with_no_effects_is_moved_and_mirrored():
+    """A property can carry a place and a layer but no text effects (pkidl
+    writes them); _mirror_text raised IndexError on it. On the back it is
+    mirrored, as KiCad mirrors every back-side text, shown or hidden."""
     fp = _front_footprint()
     i = fp.index("\n\t\t(pad ")
-    out = flip(fp[:i] + '\n\t\t(property "Note" "x" (at 1 2 0) (layer "F.Fab") (hide yes))' + fp[i:])
+    out = flip(fp[:i] + '\n\t\t(property "Note" "x" (at 1 2 30) (layer "F.Fab") (hide yes))' + fp[i:])
     r = float(re.search(r"\n\t\t\(at [-\d.]+ [-\d.]+(?: ([-\d.]+))?\)", fp).group(1) or 0)
-    angle = copper.num(round((180 + 2 * r) % 360, 6) % 360)
-    tail = f" {angle}" if angle != "0" else " 0"
-    assert f'\n\t\t(property "Note" "x" (at 1 -2{tail}) (layer "B.Fab") (hide yes))' in out, out
+    angle = copper.num(round((180 + 2 * r - 30) % 360, 6) % 360)
+    assert angle != "30"
+    assert (f'\n\t\t(property "Note" "x" (at 1 -2 {angle}) (layer "B.Fab") (hide yes) (effects (justify mirror)))'
+            in out), out
