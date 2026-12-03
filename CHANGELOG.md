@@ -8,6 +8,10 @@ the command line).
 ## [Unreleased]
 
 ### Fixed
+- `board.flip()`, which puts a part on the back, carries over a footprint
+  property KiCad keeps with no place, such as `(property ki_fp_filters
+  "C_*")`, and moves a placed property with no text effects without
+  mirroring it. It raised `AttributeError` or `IndexError` on them (#255).
 - An `islands` failure names the pads the piece's own track runs on to,
   e.g. `… reaches the net only through J1.5; its own track also runs to
   J1.10, NT1.2: …`. They are named, never counted, so verdicts are
