@@ -7,6 +7,14 @@ the command line).
 
 ## [Unreleased]
 
+### Fixed
+- An `islands` failure names the pads the piece's own track runs on to,
+  e.g. `… reaches the net only through J1.5; its own track also runs to
+  J1.10, NT1.2: …`. They are named, never counted, so verdicts are
+  unchanged: whether such a pad joins the net through other copper is not
+  judged (#236). A piece that holds no pad by its relief but whose track
+  reaches one is no longer called dead copper.
+
 ## [0.17.7] - 2026-12-02
 
 ### Fixed

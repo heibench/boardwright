@@ -13,7 +13,8 @@ from boardwright.review import review
 RP = BOARDS / "rp2040_min" / "rp2040_min.kicad_pcb"
 LDO = BOARDS / "ldo_breakout" / "ldo_breakout.kicad_pcb"
 BUCK = BOARDS / "tps54202_buck" / "tps54202_buck.kicad_pcb"
-D2 = "GND island on F.Cu (45.8, 34.7, 48.2, 35.8), 1.58 mm2 reaches the net only through D2.1: a via at (47.02, 35.21) joins it to B.Cu"
+D2 = ("GND island on F.Cu (45.8, 34.7, 48.2, 35.8), 1.58 mm2 reaches the net only through D2.1; its own track also "
+      "runs to J2.2: a via at (47.02, 35.21) joins it to B.Cu")
 
 
 def _board(tmp_path, src, add=""):
@@ -148,3 +149,50 @@ def test_overlapping_fills_of_the_net_are_one_copper(tmp_path):
     b = _own_pours(tmp_path, SQUARE, FAR, over, under, _via(6.0, 3.0))
     assert not any("(1.5, 2.0, 3.5, 4.0)" in f for f in islands_check(b, {"islands": ["GND"]})[1])
 
+
+
+def _test_pads(*xs):
+    """GND SMD pads TP1, TP2, ... on F.Cu at board (x, 3), beside SQUARE."""
+    out = ""
+    for n, x in enumerate(xs):
+        out += (f'\t(footprint "Test:Pad" (layer "F.Cu") (uuid "00000000-0000-0000-0000-00000000060{n}") (at {x + 118.5:g} {3 + 82:g})\n'
+                f'\t\t(property "Reference" "TP{n + 1}" (at 0 0 0) (layer "F.SilkS") (uuid "00000000-0000-0000-0000-00000000061{n}"))\n'
+                f'\t\t(pad "1" smd rect (at 0 0) (size 0.8 0.8) (layers "F.Cu" "F.Mask") (net "GND") '
+                f'(uuid "00000000-0000-0000-0000-00000000062{n}"))\n\t)\n')
+    return out
+
+
+def _track(x0, x1):
+    """A GND F.Cu track along y = 3 from board x0 to x1."""
+    return (f'\t(segment (start {x0 + 118.5:g} {3 + 82:g}) (end {x1 + 118.5:g} {3 + 82:g}) (width 0.25) (layer "F.Cu") '
+            f'(net "GND") (uuid "00000000-0000-0000-0000-000000000630"))\n')
+
+
+# TP1 at x 4.0 sits within the relief gap of SQUARE (x 1.5 to 3.5); TP2 at x 6.0 is clear of it
+FED = "GND island on F.Cu (1.5, 2.0, 3.5, 4.0), 4.0 mm2 reaches the net only through TP1.1"
+
+
+def test_a_pad_its_own_track_runs_to_is_named_not_counted(tmp_path):
+    """SQUARE holds TP1 by its relief and its track runs on to TP2, which has no
+    other copper: it still reaches the net only through TP1. A mating connector
+    off the board is not copper here (#236). TP2 is named; a pad near the
+    track's end that it doesn't reach is not."""
+    fails = islands_check(_own_pours(tmp_path, SQUARE, FAR, _test_pads(4.0, 6.0), _track(3.0, 6.0)), {"islands": ["GND"]})[1]
+    assert any(f.startswith(FED + "; its own track also runs to TP2.1: a via at (3.05, 3.0)") for f in fails), fails
+    fails = islands_check(_own_pours(tmp_path, SQUARE, FAR, _test_pads(4.0, 6.0), _track(3.0, 4.0)), {"islands": ["GND"]})[1]
+    assert any(f.startswith(FED + ": a via at (3.05, 3.0)") for f in fails), fails
+
+
+def test_a_piece_holding_no_pad_names_the_pad_its_own_track_runs_to(tmp_path):
+    """No pad within the relief gap, one reached by its track: it still fails,
+    naming the pad, and isn't called dead copper, since that pad may have copper
+    of its own (#236)."""
+    fails = islands_check(_own_pours(tmp_path, SQUARE, FAR, _test_pads(6.0), _track(3.0, 6.0)), {"islands": ["GND"]})[1]
+    assert any("(1.5, 2.0, 3.5, 4.0), 4.0 mm2 holds no pad by its relief; its own track runs to TP1.1, not counted; "
+               "a via at" in f for f in fails), fails
+
+
+def test_a_pad_on_the_other_layer_under_the_track_is_not_reached(tmp_path):
+    """An F.Cu track ending over a B.Cu pad, with no via, joins nothing there."""
+    fails = islands_check(_own_pours(tmp_path, SQUARE, FAR, _pad_under(6.0, 3.0), _track(3.0, 6.0)), {"islands": ["GND"]})[1]
+    assert any("(1.5, 2.0, 3.5, 4.0), 4.0 mm2 connects to nothing: dead copper; a via at" in f for f in fails), fails
