@@ -11,7 +11,7 @@ and change it inside one undo step.
     boardwright live revert                 # take back boardwright's own last unsaved apply, and nothing else
     boardwright live open BOARD             # start the PCB editor on BOARD and wait until it answers
 
-SPEC.py uses the names an existing-board boardwright.py uses: MOVE, RIPUP, TRACKS,
+SPEC.py uses the names an existing board's boardwright_spec.py uses: MOVE, RIPUP, TRACKS,
 VIAS, REVIEW. `apply` turns it into an edit list (boardwright/edits.py), or takes
 one as EDITS.json, and runs it as ONE commit: one Ctrl+Z in KiCad undoes all
 of it. It does not save unless --save is given; look at it first. With

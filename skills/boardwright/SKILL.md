@@ -79,7 +79,7 @@ Do these in order, before changing anything. `P` is the project directory.
    ERC to `P/boardwright_out/erc_before.json`. An existing design is rarely
    clean. From here on the question is what your edit added, not whether the
    count is zero.
-5. **Write `P/boardwright.py`** with a `REVIEW` for what matters on this
+5. **Write `P/boardwright_spec.py`** with a `REVIEW` for what matters on this
    board and run `boardwright existing P review`. Report findings as
    findings; do not fix what you were not asked to fix.
 6. **Then one change at a time.** Plan it as a spec, apply it

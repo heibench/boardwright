@@ -7,6 +7,18 @@ the command line).
 
 ## [Unreleased]
 
+### Changed
+- An existing board's spec is `boardwright_spec.py`, not `boardwright.py`
+  (#238). Rename it. Named as the package, it was imported in place of
+  boardwright by Python started in the project: `python -m boardwright
+  existing . review` ran the spec, printed nothing and exited 0, and `from
+  boardwright.model import Board` failed there. The verbs that read the
+  spec refuse a `boardwright.py` beside the board (exit 64), even next to
+  the new file. That reaches the installed `boardwright` command and
+  `python -m boardwright` run from another folder; started in a project not
+  yet renamed, `python -m boardwright` still runs the old file, as Python
+  imports it first.
+
 ### Fixed
 - `boardwright_out/` carries a `.gitignore`, so a project's `git status`
   stays clean after `existing`, `update` and `live`, which all write there;

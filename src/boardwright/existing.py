@@ -14,7 +14,7 @@
     boardwright existing <project dir> update [NETLIST.net] [--body keep|library]   # the schematic's parts and nets onto the board
 
 The project keeps its own schematic, libraries and rules; nothing is
-regenerated. An optional `boardwright.py` beside the board holds the same names a
+regenerated. An optional `boardwright_spec.py` beside the board holds the same names a
 generated board's board.py uses (REVIEW, TRACKS, VIAS, ZONES, KEEPOUTS, TEXT,
 PLANES, FR_BOTTOM_COST, FR_PASSES) plus
 
@@ -58,8 +58,16 @@ def find(d: Path) -> Path:
     return pcbs[0]
 
 
+SPEC = "boardwright_spec.py"
+
+
 def spec(d: Path):
-    f = d / "boardwright.py"
+    if (d / "boardwright.py").exists():         # named as the package, it shadowed it for Python run there (#238)
+        raise Usage(f"{d / 'boardwright.py'}: if it is boardwright's spec, rename it to {SPEC}; if not, "
+                    "rename or move it. A file named boardwright.py beside the project is imported in place of "
+                    "boardwright by Python started there, so `python -m boardwright` would run it and exit 0. "
+                    "Nothing was read or changed.")
+    f = d / SPEC
     if not f.exists():
         return types.SimpleNamespace(NAME=find(d).stem)
     m = env.load_source(f, "boardwright_spec")
@@ -583,7 +591,7 @@ def reroute(d: Path, args: list[str]) -> int:
 
 def plane_layers(b: Board, m) -> list[str]:
     """The copper layers reroute keeps signals off (#106): PLANES from the board's
-    boardwright.py (a list of layers, or build's {layer: net}) when it has one,
+    boardwright_spec.py (a list of layers, or build's {layer: net}) when it has one,
     else every inner layer that holds a zone and no track. Outer layers are never
     taken by default: a two-layer board pours its bottom and still routes there."""
     given = getattr(m, "PLANES", None)

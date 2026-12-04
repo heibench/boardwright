@@ -26,7 +26,7 @@ def slashed(ldo_copy):
 
 
 def _spec(d, text):
-    (d / "boardwright.py").write_text(text, encoding="utf-8")
+    (d / "boardwright_spec.py").write_text(text, encoding="utf-8")
 
 
 def test_nets_lists_a_net_by_its_shown_name(slashed, capsys):

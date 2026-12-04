@@ -64,7 +64,7 @@ def ldo(tmp_path):
 
 
 def _spec(d, text):
-    (d / "boardwright.py").write_text(text)
+    (d / "boardwright_spec.py").write_text(text)
 
 
 def test_a_board_only_footprint_is_removed_and_nothing_else(ldo, capsys):

@@ -30,7 +30,7 @@ def test_a_failed_reroute_leaves_the_board_as_it_was(ldo_copy, board, monkeypatc
     and a timeout said "nothing was checked or written" (#104)."""
     monkeypatch.setattr(env, "freerouting", lambda: [sys.executable, "-c", router])
     if spec:
-        (ldo_copy / "boardwright.py").write_text(spec)
+        (ldo_copy / "boardwright_spec.py").write_text(spec)
     before = _hash(board)
     assert main(["existing", str(ldo_copy), "reroute", "LED_A"]) == 4
     err = capsys.readouterr().err
@@ -69,7 +69,7 @@ def test_the_documented_via_forms_pass(entry):
 
 def test_apply_refuses_a_bad_via_before_ripping_anything_up(ldo_copy, board, capsys):
     """It ripped up and moved first, then crashed with an IndexError, exit 2 (#107)."""
-    (ldo_copy / "boardwright.py").write_text('RIPUP = ["LED_A"]\nVIAS = [("LED_A", (10.0, 10.0))]\n')
+    (ldo_copy / "boardwright_spec.py").write_text('RIPUP = ["LED_A"]\nVIAS = [("LED_A", (10.0, 10.0))]\n')
     before = _hash(board)
     assert main(["existing", str(ldo_copy), "apply"]) == 64
     assert "VIAS entry ('LED_A', (10.0, 10.0)) is not (net, x, y[, size, drill])" in capsys.readouterr().err

@@ -49,7 +49,7 @@ def test_a_different_item_is_not_dropped():
 def test_zones_keepouts_and_text_are_not_added_twice(ldo_copy, capsys):
     """Every apply added another copy of each ZONES and KEEPOUTS entry: 2 zones,
     then 4, then 6, while it printed "so apply is repeatable"."""
-    (ldo_copy / "boardwright.py").write_text(
+    (ldo_copy / "boardwright_spec.py").write_text(
         f'TRACKS = [("LED_A", [(5.0, 2.0), (8.0, 2.0)], 0.25, "F.Cu")]\nVIAS = [("LED_A", 8.0, 2.0)]\n'
         f'TEXT = [("REV A", 3.0, 18.0)]\nZONES = [("GND", "F.Cu", {SQUARE!r})]\nKEEPOUTS = [(["F.Cu"], {KEEP!r})]\n')
     board = ldo_copy / "ldo_breakout.kicad_pcb"

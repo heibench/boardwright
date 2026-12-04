@@ -45,14 +45,14 @@ def test_the_documented_example_is_accepted():
     assert len(spec) >= 20
 
 
-@pytest.mark.parametrize("args", [["existing", "{d}", "review"], ["review", "{d}/" + PCB, "{d}/boardwright.py"]])
+@pytest.mark.parametrize("args", [["existing", "{d}", "review"], ["review", "{d}/" + PCB, "{d}/boardwright_spec.py"]])
 @pytest.mark.parametrize("text,said", [
     ('REVIEW = {"jogs": ["*"]}', "REVIEW jogs: entry '*' is not (NETS, mm)"),
     ('REVIEW = {"maxlen": ["VIN"]}', "REVIEW maxlen: ['VIN'] is not {NET: mm, ...}"),
     ('REVIEW = {"nokey": 1}', "unknown key 'nokey'"),
 ])
 def test_a_bad_spec_exits_64_before_judging(ldo_copy, capsys, args, text, said):
-    (ldo_copy / "boardwright.py").write_text(text + "\n", encoding="utf-8")
+    (ldo_copy / "boardwright_spec.py").write_text(text + "\n", encoding="utf-8")
     assert main([a.format(d=ldo_copy) for a in args]) == 64
     cap = capsys.readouterr()
     assert said in cap.err, cap

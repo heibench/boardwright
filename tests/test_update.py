@@ -469,7 +469,7 @@ def test_kicad_finds_no_field_mismatch_after_an_update(ldo, tmp_path):
                    '\t\t\t\t\t(size 1.27 1.27)\n\t\t\t\t)\n\t\t\t\t(hide yes)\n\t\t\t)\n\t\t)\n' + s[j:])
     assert main(["sch", str(ldo), "set", "R1", "Datasheet=https://example.com/r1.pdf"]) == 0
     assert main(["sch", str(ldo), "set", "C1", "Datasheet=https://example.com/c1.pdf"]) == 0
-    (ldo / "boardwright.py").write_text('REMOVE = ["R1"]\n')
+    (ldo / "boardwright_spec.py").write_text('REMOVE = ["R1"]\n')
     assert main(["existing", str(ldo), "apply", "--force"]) == 0
     before = {v["type"] for v in _gate(ldo, tmp_path, "before")["schematic_parity"]}
     assert before == {"footprint_symbol_field_mismatch", "missing_footprint"}
