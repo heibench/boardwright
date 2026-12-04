@@ -7,6 +7,8 @@ the command line).
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-03
+
 ### Changed
 - An existing board's spec is `boardwright_spec.py`, not `boardwright.py`
   (#238). Rename it. Named as the package, it was imported in place of
@@ -843,7 +845,8 @@ First public release.
 - `boardwright impedance` (IPC-2141 closed form) and `doctor`.
 - Seven example boards and specs for KiCad's own demo projects.
 
-[Unreleased]: https://github.com/heibench/boardwright/compare/v0.17.8...HEAD
+[Unreleased]: https://github.com/heibench/boardwright/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/heibench/boardwright/compare/v0.17.8...v0.18.0
 [0.17.8]: https://github.com/heibench/boardwright/compare/v0.17.7...v0.17.8
 [0.17.7]: https://github.com/heibench/boardwright/compare/v0.17.6...v0.17.7
 [0.17.6]: https://github.com/heibench/boardwright/compare/v0.17.5...v0.17.6
