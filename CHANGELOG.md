@@ -7,6 +7,12 @@ the command line).
 
 ## [Unreleased]
 
+### Fixed
+- A generated board names a no-connect pad's net as KiCad does, so schematic
+  parity no longer reports a net conflict on it (#261). A "/" in the pin's
+  name is stored as `{slash}` (the Arduino Nano's `D1/TX`), and a pin with no
+  name (a resistor's) or named as its number (a crystal's) is left out of it.
+
 ## [0.18.0] - 2026-12-03
 
 ### Changed
