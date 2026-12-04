@@ -353,6 +353,33 @@ def warn_if_open_in_kicad(path: Path) -> None:
               "overwrites this edit, so close it in KiCad without saving, then reopen it", file=sys.stderr)
 
 
+OUT_GITIGNORE = """\
+# boardwright's outputs, kept out of git, all but drc_baseline.json:
+# the DRC findings this project has accepted (`existing DIR baseline`)
+*
+!drc_baseline.json
+"""
+
+
+def out_dir(path: Path | str) -> Path:
+    """A boardwright output folder, made if missing, with a .gitignore inside
+    so a project's `git status` stays clean (#237). A .gitignore already there
+    is left as it is, and one that can't be written is skipped: a step that
+    only reads must not fail on a folder it may not write to."""
+    path = Path(path)
+    path.mkdir(parents=True, exist_ok=True)
+    ignore = path / ".gitignore"
+    if not ignore.exists():
+        try:
+            ignore.write_text(OUT_GITIGNORE, encoding="utf-8")
+        except OSError as e:                    # no write access is skipped; a full disk is not
+            import errno
+            if e.errno not in (errno.EACCES, errno.EPERM, errno.EROFS):
+                ignore.unlink(missing_ok=True)  # a part-written one would be kept for good
+                raise
+    return path
+
+
 def load_source(path: Path | str, name: str):
     """Run a spec or board file as a module, from its source as it reads now.
     importlib's loader trusts a cached .pyc whose source has the same size and
