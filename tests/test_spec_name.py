@@ -18,7 +18,8 @@ def test_a_boardwright_py_is_refused_with_the_new_name(ldo_copy, capsys, new_too
     if new_too:
         (ldo_copy / "boardwright_spec.py").write_text("REVIEW = {}\n", encoding="utf-8")
     assert main(["existing", str(ldo_copy), "review"]) == 64
-    assert "rename it to boardwright_spec.py" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "if it is boardwright's spec, rename it to boardwright_spec.py; if not, rename or move it" in err
 
 
 def test_the_spec_is_read_from_boardwright_spec_py(ldo_copy, capsys):
@@ -28,6 +29,7 @@ def test_the_spec_is_read_from_boardwright_spec_py(ldo_copy, capsys):
 
 
 def test_python_m_boardwright_beside_the_spec_runs_the_tool(ldo_copy):
+    """The spec's name doesn't shadow the package; a boardwright.py there would."""
     (ldo_copy / "boardwright_spec.py").write_text("REVIEW = {}\n", encoding="utf-8")
     r = subprocess.run([sys.executable, "-m", "boardwright", "--version"], cwd=ldo_copy, capture_output=True, text=True)
     assert r.returncode == 0 and r.stdout.startswith("boardwright "), r
