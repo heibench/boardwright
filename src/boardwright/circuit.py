@@ -286,8 +286,11 @@ def _q(s: str) -> str:
 
 def _nc_net(ref: str, num: str, name: str) -> str:
     """KiCad's own net name for a no-connect pin: "/" in the pin's name stored as
-    {slash}, and no name at all for a pin with none ("" or ~) or named as its number."""
-    return f"unconnected-({ref}-Pad{num})" if name in ("", "~", num) else f"unconnected-({ref}-{_stored(name)}-Pad{num})"
+    {slash} and a space as _, and no name at all for a pin with none ("" or ~) or
+    named as its number."""
+    if name in ("", "~", num):
+        return f"unconnected-({ref}-Pad{num})"
+    return f"unconnected-({ref}-{_stored(name).replace(' ', '_')}-Pad{num})"
 
 
 def _pin_at(sd: Symbol, unit: int, num: str, x: float, y: float, r: int) -> tuple[float, float]:

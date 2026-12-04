@@ -8,10 +8,10 @@ the command line).
 ## [Unreleased]
 
 ### Fixed
-- A generated board names a no-connect pad's net as KiCad does, so schematic
-  parity no longer reports a net conflict on it (#261). A "/" in the pin's
-  name is stored as `{slash}` (the Arduino Nano's `D1/TX`), and a pin with no
-  name (a resistor's) or named as its number (a crystal's) is left out of it.
+- Schematic parity no longer reports a net conflict on a generated board's
+  no-connect pad when its pin has a "/" or a space in its name (the Arduino
+  Nano's `D1/TX`), no name (a resistor's), or its number for a name (a
+  crystal's): the pad's net is now named as KiCad names it (#261).
 
 ## [0.18.0] - 2026-12-03
 

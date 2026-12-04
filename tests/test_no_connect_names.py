@@ -10,6 +10,7 @@ from boardwright.circuit import _nc_net
 @pytest.mark.parametrize("ref,num,name,net", [
     ("U1", "1", "D1/TX", "unconnected-(U1-D1{slash}TX-Pad1)"),      # Arduino_Nano_v3.x
     ("U1", "3", "~{RESET}", "unconnected-(U1-~{RESET}-Pad3)"),
+    ("U1", "1", "A B", "unconnected-(U1-A_B-Pad1)"),                 # a space, in custom libraries only
     ("J2", "2", "Pin_2", "unconnected-(J2-Pin_2-Pad2)"),
     ("R1", "2", "", "unconnected-(R1-Pad2)"),                        # Device:R
     ("R1", "2", "~", "unconnected-(R1-Pad2)"),                       # the same in an older library
