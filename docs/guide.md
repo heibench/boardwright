@@ -96,7 +96,7 @@ Do these in order before changing anything. `P` is the project directory.
    `boardwright existing P baseline`; ERC to `erc_before.json`; the
    connectivity with `netspec snap`. An existing design is rarely clean: from
    here on the question is what an edit added, not whether the count is zero.
-5. **Write `P/boardwright.py`** with a `REVIEW` for what matters on this board
+5. **Write `P/boardwright_spec.py`** with a `REVIEW` for what matters on this board
    (matched pairs, return paths, decoupling, current paths, pour coverage) and
    run `boardwright existing P review`. Report the findings as findings: do
    not fix what you were not asked to fix.
@@ -132,7 +132,7 @@ fail one; a RIPUP name no net has rips up nothing, so `apply` stays
 repeatable.
 
 The project keeps its own schematic, libraries and rules. An optional
-`boardwright.py` beside the board holds `REVIEW`, `TRACKS`, `VIAS`, `ZONES`,
+`boardwright_spec.py` beside the board holds `REVIEW`, `TRACKS`, `VIAS`, `ZONES`,
 `KEEPOUTS`, `TEXT`, plus `MOVE = {ref: (x, y, rot)}`, `RIPUP = [nets]` and
 `REMOVE = [ref or LIB:NAME]`. A
 `MOVE` entry may carry a fourth item placing the part's text, in the same
@@ -162,7 +162,7 @@ place: commit before `apply` or `reroute`.
   byte-identical to before. New tracks are held to the project's own minimum
   width. Inner layers that hold a zone and no track are planes, switched off
   for the router so the planes stay whole; `PLANES = [layers]` in
-  `boardwright.py` (or `build`'s `{layer: net}`) replaces that list. When a
+  `boardwright_spec.py` (or `build`'s `{layer: net}`) replaces that list. When a
   named net cannot be finished, the reroute is refused (exit 1) and the board
   is left as it was read, since that net's old copper would land on the
   others' new routes: reroute the rest without it. When the route cannot run

@@ -70,7 +70,7 @@ def test_a_spec_decodes_as_python_decodes_it(tmp_path, raw):
     ("edit_spec.py", lambda f: edits.load_spec(str(f))),
     ("live_spec.py", lambda f: live._load(str(f))),
     ("board.py", lambda f: build.load(f.parent)),
-    ("boardwright.py", lambda f: existing.spec(f.parent)),
+    ("boardwright_spec.py", lambda f: existing.spec(f.parent)),
 ])
 def test_every_loader_reads_the_source(tmp_path, name, loader):
     f = tmp_path / name

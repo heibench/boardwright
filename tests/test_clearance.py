@@ -24,7 +24,7 @@ def stm(tmp_path):
 
 
 def _spec(d, text):
-    (d / "boardwright.py").write_text(text)
+    (d / "boardwright_spec.py").write_text(text)
 
 
 def test_the_board_as_it_is_has_no_clash(stm):

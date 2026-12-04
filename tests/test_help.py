@@ -30,7 +30,7 @@ def test_help_after_a_step_prints_usage_without_running(args, ldo_copy, monkeypa
     """`existing DIR apply --help` ran apply; reroute looked for a net named
     --help; `gen DIR --help` built (#242)."""
     monkeypatch.setenv("BOARDWRIGHT_KICAD_CLI", "/nonexistent/kicad-cli")
-    (ldo_copy / "boardwright.py").write_text('TRACKS = [("GND", [(1, 1), (2, 1)], 0.25, "F.Cu")]\n', encoding="utf-8")
+    (ldo_copy / "boardwright_spec.py").write_text('TRACKS = [("GND", [(1, 1), (2, 1)], 0.25, "F.Cu")]\n', encoding="utf-8")
     tree = lambda: {p.relative_to(ldo_copy): p.read_bytes() for p in ldo_copy.rglob("*") if p.is_file()}
     before = tree()
     assert main([a.format(d=ldo_copy) for a in args]) == 64

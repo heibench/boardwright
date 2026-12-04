@@ -16,7 +16,7 @@ KiCad keeps its demos in `share/kicad/demos/`:
 
 | Here | KiCad demo | What the spec does |
 |---|---|---|
-| `stickhub/` | `stickhub` | `boardwright.py`: a `REVIEW` for the USB hub (pair matching, decoupling); `live_demo.py`: a harmless first edit (one ground via and track) for `boardwright live apply` |
+| `stickhub/` | `stickhub` | `boardwright_spec.py`: a `REVIEW` for the USB hub (pair matching, decoupling); `live_demo.py`: a harmless first edit (one ground via and track) for `boardwright live apply` |
 | `stickhub_schematic/` | `stickhub` | `add_demo.py`: add two parts to the existing schematic with `boardwright sch DIR add` |
 | `complex_hierarchy/` | `complex_hierarchy` | `add_demo.py`: add a part on the root sheet of a hierarchical schematic |
 
