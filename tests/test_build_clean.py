@@ -5,7 +5,7 @@ on folders the test makes."""
 import pytest
 
 from boardwright import build
-from boardwright.errors import Usage
+from boardwright.errors import EnvironmentFault, Usage
 
 
 def _tree(d):
@@ -138,10 +138,15 @@ def test_check_without_a_board_py_name_uses_the_folder(tmp_path):
     """An existing project's board.py may be something else."""
     from boardwright import check
     assert check._name(tmp_path) == tmp_path.name
-    (tmp_path / "board.py").write_text("LED = 13\n")
-    assert check._name(tmp_path) == tmp_path.name
-    (tmp_path / "board.py").write_text("import digitalio_nope\n")
-    with pytest.raises(Usage, match="does not load.*digitalio_nope"):
+    for text in ("LED = 13\n", "NAME = None\n"):
+        (tmp_path / "board.py").write_text(text)
+        assert check._name(tmp_path) == tmp_path.name
+    for text in ("import digitalio_nope\n", "import sys; sys.exit(0)\n"):     # exit 0 was a pass with nothing checked
+        (tmp_path / "board.py").write_text(text)
+        with pytest.raises(Usage, match="does not load"):
+            check._name(tmp_path)
+    (tmp_path / "board.py").write_text("from boardwright.errors import EnvironmentFault\nraise EnvironmentFault('no libraries')\n")
+    with pytest.raises(EnvironmentFault):
         check._name(tmp_path)
 
 

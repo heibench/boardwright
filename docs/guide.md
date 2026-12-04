@@ -41,7 +41,8 @@ the file's (0, 0); `existing DIR info` prints the origin it uses.
    Iterate here until placement and hand routes are right.
    `place` and `gen` replace `out/`, the board's own KiCad files, `libs/` and
    the two library tables in `<dir>`, and leave everything else there alone.
-   Keep your own libraries out of `libs/`.
+   Keep your own libraries out of `libs/`. They and `check` refuse an `out/`
+   with files in it that boardwright didn't write.
    `boardwright pads <dir>` prints every pad's position, net and layer.
 5. **Generate:** `boardwright gen <dir>` does the same and then routes the
    rest with Freerouting and pours. Minutes on a dense board.

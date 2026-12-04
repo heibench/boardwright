@@ -14,7 +14,7 @@ import subprocess
 from pathlib import Path
 
 from . import env
-from .errors import Usage
+from .errors import Outcome, Usage
 
 SCH_OUT = ("erc.json", "netlist.xml", "bom.csv", "schematic.pdf")
 _SVG = ["pcb", "export", "svg", "--exclude-drawing-sheet", "--page-size-mode", "2", "--mode-single"]
@@ -38,8 +38,10 @@ def _name(d: Path) -> str:
     if not f.exists():
         return d.name
     try:
-        return getattr(env.load_source(f, "board_def"), "NAME", d.name)
-    except Exception as e:
+        return getattr(env.load_source(f, "board_def"), "NAME", None) or d.name
+    except Outcome:                                 # boardwright's own: a missing library, say
+        raise
+    except (Exception, SystemExit) as e:            # a script's sys.exit(0) would read as a pass
         raise Usage(f"{f} does not load, so the board's name is unknown: {type(e).__name__}: {e}") from e
 
 
