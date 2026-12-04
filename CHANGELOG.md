@@ -14,9 +14,10 @@ the command line).
   existing . review` ran the spec, printed nothing and exited 0, and `from
   boardwright.model import Board` failed there. The verbs that read the
   spec refuse a `boardwright.py` beside the board (exit 64), even next to
-  the new file. That reaches the installed `boardwright` command and runs
-  from another folder; `python -m boardwright` started in a project not yet
-  renamed still runs the old file, as Python imports it first.
+  the new file. That reaches the installed `boardwright` command and
+  `python -m boardwright` run from another folder; started in a project not
+  yet renamed, `python -m boardwright` still runs the old file, as Python
+  imports it first.
 
 ### Fixed
 - `boardwright_out/` carries a `.gitignore`, so a project's `git status`

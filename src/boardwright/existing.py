@@ -65,7 +65,7 @@ def spec(d: Path):
     if (d / "boardwright.py").exists():         # named as the package, it shadowed it for Python run there (#238)
         raise Usage(f"{d / 'boardwright.py'}: if it is boardwright's spec, rename it to {SPEC}; if not, "
                     "rename or move it. A file named boardwright.py beside the project is imported in place of "
-                    "boardwright by Python started there, so `python -m boardwright` ran it and exited 0. "
+                    "boardwright by Python started there, so `python -m boardwright` would run it and exit 0. "
                     "Nothing was read or changed.")
     f = d / SPEC
     if not f.exists():
