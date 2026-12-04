@@ -7,6 +7,8 @@ the command line).
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-04
+
 ### Fixed
 - **Data loss:** `place` and `gen` deleted everything in the board's folder
   but `board.py`, `libs/`, the library tables and `notes.md`: a `.git`
@@ -863,7 +865,8 @@ First public release.
 - `boardwright impedance` (IPC-2141 closed form) and `doctor`.
 - Seven example boards and specs for KiCad's own demo projects.
 
-[Unreleased]: https://github.com/heibench/boardwright/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/heibench/boardwright/compare/v0.18.1...HEAD
+[0.18.1]: https://github.com/heibench/boardwright/compare/v0.18.0...v0.18.1
 [0.18.0]: https://github.com/heibench/boardwright/compare/v0.17.8...v0.18.0
 [0.17.8]: https://github.com/heibench/boardwright/compare/v0.17.7...v0.17.8
 [0.17.7]: https://github.com/heibench/boardwright/compare/v0.17.6...v0.17.7
