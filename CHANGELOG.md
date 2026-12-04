@@ -9,9 +9,9 @@ the command line).
 
 ### Fixed
 - `boardwright_out/` carries a `.gitignore`, so a project's `git status`
-  stays clean after any step: `existing`, `update` and `live` all write
-  there, and even `existing DIR info`, which only reads, left the folder
-  untracked (#237). Everything in it is ignored but `drc_baseline.json`,
+  stays clean after `existing`, `update` and `live`, which all write there;
+  even `existing DIR info`, which only reads, left the folder untracked
+  (#237). Everything in it is ignored but `drc_baseline.json`,
   the DRC findings the project has accepted, for you to commit. A
   `.gitignore` already there is kept.
 

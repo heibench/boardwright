@@ -364,12 +364,16 @@ OUT_GITIGNORE = """\
 def out_dir(path: Path | str) -> Path:
     """A boardwright output folder, made if missing, with a .gitignore inside
     so a project's `git status` stays clean (#237). A .gitignore already there
-    is left as it is."""
+    is left as it is, and one that can't be written is skipped: a step that
+    only reads must not fail on a folder it may not write to."""
     path = Path(path)
     path.mkdir(parents=True, exist_ok=True)
     ignore = path / ".gitignore"
     if not ignore.exists():
-        ignore.write_text(OUT_GITIGNORE, encoding="utf-8")
+        try:
+            ignore.write_text(OUT_GITIGNORE, encoding="utf-8")
+        except OSError:
+            pass
     return path
 
 

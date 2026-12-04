@@ -53,3 +53,16 @@ def test_update_and_live_make_it_with_the_gitignore(ldo_copy, tmp_path, monkeypa
     monkeypatch.chdir(tmp_path)
     assert live._out_default(NoProject()) == tmp_path / "boardwright_out"
     assert (tmp_path / "boardwright_out" / ".gitignore").read_text() == env.OUT_GITIGNORE
+
+
+def test_a_folder_it_cannot_write_is_used_without_one(tmp_path):
+    """verify, which only reads, failed on a boardwright_out made by another
+    user (#258 review)."""
+    o = tmp_path / "boardwright_out"
+    o.mkdir()
+    o.chmod(0o555)
+    try:
+        assert env.out_dir(o) == o
+        assert not (o / ".gitignore").exists()
+    finally:
+        o.chmod(0o755)
