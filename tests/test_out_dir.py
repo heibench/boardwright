@@ -2,7 +2,11 @@
 clean after any boardwright step, all but the accepted DRC baseline (#237).
 Even `existing DIR info`, which only reads, left it untracked."""
 
+import errno
+import os
 import subprocess
+
+import pytest
 
 from boardwright import env, existing
 
@@ -55,9 +59,9 @@ def test_update_and_live_make_it_with_the_gitignore(ldo_copy, tmp_path, monkeypa
     assert (tmp_path / "boardwright_out" / ".gitignore").read_text() == env.OUT_GITIGNORE
 
 
+@pytest.mark.skipif(os.geteuid() == 0, reason="root writes through a read-only mode")
 def test_a_folder_it_cannot_write_is_used_without_one(tmp_path):
-    """verify, which only reads, failed on a boardwright_out made by another
-    user (#258 review)."""
+    """verify, which only reads, failed on a boardwright_out made by another user."""
     o = tmp_path / "boardwright_out"
     o.mkdir()
     o.chmod(0o555)
@@ -66,3 +70,18 @@ def test_a_folder_it_cannot_write_is_used_without_one(tmp_path):
         assert not (o / ".gitignore").exists()
     finally:
         o.chmod(0o755)
+
+
+def test_a_full_disk_fails_loudly_and_leaves_no_part_file(tmp_path, monkeypatch):
+    from pathlib import Path
+    real = Path.write_text
+
+    def full(self, *a, **k):
+        if self.name == ".gitignore":
+            real(self, "*\n")                       # part written, then the disk fills
+            raise OSError(errno.ENOSPC, "No space left on device")
+        return real(self, *a, **k)
+    monkeypatch.setattr(Path, "write_text", full)
+    with pytest.raises(OSError):
+        env.out_dir(tmp_path / "boardwright_out")
+    assert not (tmp_path / "boardwright_out" / ".gitignore").exists()

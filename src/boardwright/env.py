@@ -372,8 +372,11 @@ def out_dir(path: Path | str) -> Path:
     if not ignore.exists():
         try:
             ignore.write_text(OUT_GITIGNORE, encoding="utf-8")
-        except OSError:
-            pass
+        except OSError as e:                    # no write access is skipped; a full disk is not
+            import errno
+            if e.errno not in (errno.EACCES, errno.EPERM, errno.EROFS):
+                ignore.unlink(missing_ok=True)  # a part-written one would be kept for good
+                raise
     return path
 
 
