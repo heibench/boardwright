@@ -7,6 +7,8 @@ the command line).
 
 ## [Unreleased]
 
+## [0.17.8] - 2026-12-03
+
 ### Fixed
 - `board.flip()`, which puts a part on the back, carries over a footprint
   property KiCad keeps with no place, such as `(property ki_fp_filters
@@ -821,7 +823,8 @@ First public release.
 - `boardwright impedance` (IPC-2141 closed form) and `doctor`.
 - Seven example boards and specs for KiCad's own demo projects.
 
-[Unreleased]: https://github.com/heibench/boardwright/compare/v0.17.7...HEAD
+[Unreleased]: https://github.com/heibench/boardwright/compare/v0.17.8...HEAD
+[0.17.8]: https://github.com/heibench/boardwright/compare/v0.17.7...v0.17.8
 [0.17.7]: https://github.com/heibench/boardwright/compare/v0.17.6...v0.17.7
 [0.17.6]: https://github.com/heibench/boardwright/compare/v0.17.5...v0.17.6
 [0.17.5]: https://github.com/heibench/boardwright/compare/v0.17.4...v0.17.5
