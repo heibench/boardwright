@@ -39,6 +39,9 @@ the file's (0, 0); `existing DIR info` prints the origin it uses.
    autorouter: schematic, PCB, placement, hand copper, and `out/preview.png`
    (pads, hand tracks, ratsnest) in about five seconds and no KiCad call.
    Iterate here until placement and hand routes are right.
+   `place` and `gen` replace `out/`, the board's own KiCad files, `libs/` and
+   the two library tables in `<dir>`, and leave everything else there alone.
+   Keep your own libraries out of `libs/`.
    `boardwright pads <dir>` prints every pad's position, net and layer.
 5. **Generate:** `boardwright gen <dir>` does the same and then routes the
    rest with Freerouting and pours. Minutes on a dense board.

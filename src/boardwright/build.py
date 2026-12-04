@@ -25,7 +25,7 @@ from .review import review
 from .verify import compare
 
 SCH_OUT = ("erc.json", "netlist.xml", "bom.csv", "schematic.pdf")
-KEEP = {"board.py", ".libmerge", "libs", "sym-lib-table", "fp-lib-table", "notes.md"}
+OUT_MARKS = ("placement.json", "drc.json", "gerbers", *SCH_OUT)       # one of these in out/ says boardwright made it
 
 
 def load(board_dir: Path):
@@ -35,17 +35,27 @@ def load(board_dir: Path):
         m.REVIEW = check(m.REVIEW)
     if getattr(m, "LIBS", None):
         from .project import merge_libs
+        libs = (board_dir / "libs").resolve()
+        for p in m.LIBS:                            # a build writes trimmed copies there, over your library (#266)
+            if (board_dir / p).resolve().is_relative_to(libs):
+                raise Usage(f"LIBS {p!r} is in {libs}, which a build writes to; keep your libraries in another folder")
         merge_libs([(board_dir / p).resolve() for p in m.LIBS], board_dir)
     return m
 
 
-def clean(d: Path) -> None:
+def clean(d: Path, name: str) -> None:
+    """Remove what an earlier build of board `name` wrote, out/ and its KiCad
+    files, and nothing else: the folder may hold a repo or your own files (#266)."""
+    out = d / "out"
+    if out.is_symlink() or (out.exists() and not out.is_dir()):
+        raise Usage(f"{out} is not a folder of its own; a build replaces out/. Move it. Nothing was changed.")
+    if out.exists() and any(out.iterdir()) and not any((out / n).exists() for n in OUT_MARKS):
+        raise Usage(f"{out} holds files boardwright didn't write; a build replaces out/. Move them. Nothing was changed.")
+    if out.exists():
+        shutil.rmtree(out)
+    ours = {f"{name}{ext}" for ext in (".kicad_sch", ".kicad_pcb", ".kicad_pro", ".kicad_prl")}
     for p in d.iterdir():
-        if p.name in KEEP:
-            continue
-        if p.is_dir():
-            shutil.rmtree(p)
-        else:
+        if p.name in ours:
             p.unlink()
 
 
@@ -56,7 +66,7 @@ def stage_place(d: Path, m) -> Path:
     old_sch = d / f"{m.NAME}.kicad_sch"
     old_text = old_sch.read_text(encoding="utf-8") if old_sch.exists() else None
     keep = {n: (d / "out" / n).read_bytes() for n in SCH_OUT if (d / "out" / n).exists()}
-    clean(d)
+    clean(d, m.NAME)
     out = d / "out"
     out.mkdir()
     vendor_libs(m.CIRCUIT, d)
