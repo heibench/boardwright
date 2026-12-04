@@ -14,13 +14,39 @@ import subprocess
 from pathlib import Path
 
 from . import env
-from .errors import Usage
+from .errors import Outcome, Usage
 
+SCH_OUT = ("erc.json", "netlist.xml", "bom.csv", "schematic.pdf")
 _SVG = ["pcb", "export", "svg", "--exclude-drawing-sheet", "--page-size-mode", "2", "--mode-single"]
 
 
+def own_out(out: Path) -> None:
+    """Refuse an out/ that isn't boardwright's: check writes there, and a build
+    deletes it (#266). place always leaves placement.json, check drc.json, and a
+    build that fails early the kept schematic reports."""
+    if out.is_symlink() or (out.exists() and not out.is_dir()):
+        raise Usage(f"{out} is not a folder of its own; boardwright replaces out/. Move it. Nothing was changed.")
+    ours = any((out / n).exists() for n in ("placement.json", "drc.json")) or all((out / n).exists() for n in SCH_OUT)
+    if not ours and any(p.is_symlink() or not p.is_dir() for p in out.rglob("*")):
+        raise Usage(f"{out} holds files boardwright didn't write; boardwright replaces out/. Move them. Nothing was changed.")
+
+
+def _name(d: Path) -> str:
+    """The board's NAME: a build names the files by it, and the folder's name can
+    be an older board's (#266). The folder's name where board.py gives none."""
+    f = d / "board.py"
+    if not f.exists():
+        return d.name
+    try:
+        return getattr(env.load_source(f, "board_def"), "NAME", None) or d.name
+    except Outcome:                                 # boardwright's own: a missing library, say
+        raise
+    except (Exception, SystemExit) as e:            # a script's sys.exit(0) would read as a pass
+        raise Usage(f"{f} does not load, so the board's name is unknown: {type(e).__name__}: {e}") from e
+
+
 def steps(d: Path, quick: bool = False) -> list[list[str]]:
-    n = d.name
+    n = _name(d)
     pcb, sch, o = str(d / f"{n}.kicad_pcb"), str(d / f"{n}.kicad_sch"), d / "out"
     s = [
         ["pcb", "drc", "--format", "json", "--severity-all", "--schematic-parity",
@@ -44,9 +70,11 @@ def steps(d: Path, quick: bool = False) -> list[list[str]]:
 
 
 def check(d: Path, quick: bool = False) -> int:
+    own_out(d / "out")
+    todo = steps(d, quick)
     cli = env.kicad_cli()
     (d / "out" / "gerbers").mkdir(parents=True, exist_ok=True)
-    for s in steps(d, quick):
+    for s in todo:
         r = subprocess.run([*cli, *s], capture_output=True, text=True)
         if r.returncode != 0:
             print(f"FAILED: {' '.join([*cli, *s])}\n{r.stdout[-2000:]}{r.stderr[-2000:]}")

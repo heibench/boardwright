@@ -33,6 +33,7 @@ def merge_libs(extra: list[Path], board_dir: Path) -> None:
     if root.exists():
         shutil.rmtree(root)
     sym, fp = root / "symbols", root / "footprints"
+    vendored = (board_dir / "libs").resolve()       # a build writes there: never a source, or it overwrites itself (#266)
     sym.mkdir(parents=True)
     fp.mkdir(parents=True)
     def link(src: Path, dst_dir: Path):
@@ -47,10 +48,10 @@ def merge_libs(extra: list[Path], board_dir: Path) -> None:
     for e in extra:
         if not e.is_dir():
             raise FileNotFoundError(f"LIBS entry {e} is not a directory")
-        for f in e.rglob("*.kicad_sym"):
-            link(f.resolve(), sym)
-        for f in e.rglob("*.pretty"):
-            link(f.resolve(), fp)
+        for pattern, dst in (("*.kicad_sym", sym), ("*.pretty", fp)):
+            for f in e.rglob(pattern):
+                if not f.resolve().is_relative_to(vendored):
+                    link(f.resolve(), dst)
     env.use_libraries(sym, fp)
 
 
