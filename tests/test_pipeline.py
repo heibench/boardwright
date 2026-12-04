@@ -85,3 +85,46 @@ def test_place_refuses_a_placement_finding(ldo_copy, capsys):
     assert main(["place", str(ldo_copy)]) == 1
     out = capsys.readouterr().out
     assert "FAIL placement" in out and "C2 is turned round" in out
+
+
+NO_CONNECTS = '''
+from boardwright.circuit import Circuit
+
+NAME = "nano"
+W, H = 80, 60
+CIRCUIT = c = Circuit("nano")
+pins = {n: None for n in range(1, 31)} | {4: "GND", 29: "GND", 27: "+5V"}
+c.add("U1", "MCU_Module:Arduino_Nano_v3.x", "Nano", "Module:Arduino_Nano", pins)       # D1/TX and D0/RX
+c.add("J1", "Connector_Generic:Conn_01x02", "5V", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical",
+      {1: "+5V", 2: "GND"})
+c.add("R1", "Device:R", "1k", "Resistor_SMD:R_0603_1608Metric", {1: "+5V", 2: None})   # pins with no name
+c.add("Y1", "Device:Crystal", "16M", "Crystal:Crystal_HC49-4H_Vertical", {1: "GND", 2: None})     # named 1 and 2
+PLACE = {"U1": (12, 10, 0), "J1": (40, 10, 0), "R1": (50, 10, 0), "Y1": (50, 30, 0)}
+'''
+
+
+@needs_libs
+def test_place_names_no_connect_pads_as_kicad_does(tmp_path):
+    """Schematic parity called each a net conflict (#261)."""
+    (tmp_path / "board.py").write_text(NO_CONNECTS)
+    assert main(["place", str(tmp_path)]) == 0
+    pcb = (tmp_path / "nano.kicad_pcb").read_text()
+    for net in ("unconnected-(U1-D1{slash}TX-Pad1)", "unconnected-(R1-Pad2)", "unconnected-(Y1-Pad2)"):
+        assert f'"{net}"' in pcb, net
+
+
+@pytest.mark.kicad
+@needs_libs
+@needs_kicad
+def test_no_connect_pads_pass_schematic_parity(tmp_path):
+    import json
+    import subprocess
+
+    from boardwright import env
+
+    (tmp_path / "board.py").write_text(NO_CONNECTS)
+    assert main(["place", str(tmp_path)]) == 0
+    report = tmp_path / "drc.json"
+    subprocess.run([*env.kicad_cli(), "pcb", "drc", "--format", "json", "--severity-all", "--schematic-parity",
+                    "-o", str(report), str(tmp_path / "nano.kicad_pcb")], check=True, capture_output=True)
+    assert json.loads(report.read_text())["schematic_parity"] == []

@@ -16,7 +16,7 @@ from pathlib import Path
 
 from . import env
 from .copper import blocks
-from .sch import _cache_entry, _flatten, _symbol_blocks
+from .sch import _cache_entry, _flatten, _stored, _symbol_blocks
 
 GRID = 2.54
 STUB = 2 * GRID
@@ -284,6 +284,15 @@ def _q(s: str) -> str:
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "\\r") + '"'
 
 
+def _nc_net(ref: str, num: str, name: str) -> str:
+    """KiCad's own net name for a no-connect pin: "/" in the pin's name stored as
+    {slash} and a space as _, and no name at all for a pin with none ("" or ~) or
+    named as its number."""
+    if name in ("", "~", num):
+        return f"unconnected-({ref}-Pad{num})"
+    return f"unconnected-({ref}-{_stored(name).replace(' ', '_')}-Pad{num})"
+
+
 def _pin_at(sd: Symbol, unit: int, num: str, x: float, y: float, r: int) -> tuple[float, float]:
     """Where a wire meets pin `num` of a symbol placed at (x, y), turned r degrees."""
     pin = next((q for q in sd.pins if q.number == num and q.unit in (0, unit)), None) \
@@ -376,7 +385,7 @@ def write_schematic(c: Circuit, path: Path) -> dict:
             px, py = _pin_at(sd, p.unit, num, x, y, r)
             if net is None:
                 ncs.append((_on_grid(px), _on_grid(py)))
-                c.nc_nets.append((p.ref, num, f"unconnected-({p.ref}-{pin.name}-Pad{num})"))
+                c.nc_nets.append((p.ref, num, _nc_net(p.ref, num, pin.name)))
                 continue
             dx, dy = _outward(pin.angle + r)
             ex, ey = px + dx * STUB, py + dy * STUB
