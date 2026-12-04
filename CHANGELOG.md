@@ -13,7 +13,8 @@ the command line).
   folder, scripts and your own libraries included (#266). They now remove
   only `out/` and the board's own KiCad files. An `out/` with files in it but
   neither `placement.json` nor `drc.json` nor all the schematic reports is
-  refused (exit 64) and left alone, and so is a link where a build writes.
+  refused (exit 64) and left alone, by `check` too, and so is a link where a
+  build writes.
 - **Data loss:** a symbol library of yours in `libs/`, found through `LIBS`,
   was overwritten with only the symbols in use (#266). A `LIBS` entry inside
   `libs/` is refused (exit 64), and one that contains it skips it.

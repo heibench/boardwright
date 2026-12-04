@@ -79,12 +79,13 @@ def test_an_out_folder_left_by_a_partial_run_is_replaced(tmp_path, keep):
     assert not (tmp_path / "out").exists()
 
 
-@pytest.mark.parametrize("link", ["libs", "libs/M.kicad_sym", "libs/M.pretty", "sym-lib-table", "fp-lib-table"])
+@pytest.mark.parametrize("link", ["libs", "libs/M.kicad_sym", "libs/M.pretty", "libs/P.pretty/F.kicad_mod", "sym-lib-table", "fp-lib-table"])
 def test_a_link_where_a_build_writes_is_refused(board, tmp_path_factory, link):
     """Written through, it lost the user's file behind it."""
     if link == "libs":
         (board / "libs" / "Device.kicad_sym").unlink()
         (board / "libs").rmdir()
+    (board / link).parent.mkdir(exist_ok=True)
     (board / link).symlink_to(tmp_path_factory.mktemp("away"))
     before = _tree(board)
     with pytest.raises(Usage, match="is a link"):
@@ -106,6 +107,42 @@ def test_a_libs_entry_around_libs_skips_it(tmp_path, entry, monkeypatch):
         (d / f).write_text(f)
     project.merge_libs([(d / entry).resolve()], d)
     assert [p.name for p in (d / ".libmerge" / "symbols").iterdir()] == ["Beside.kicad_sym"]
+
+
+def test_check_refuses_an_out_folder_boardwright_did_not_write(tmp_path, monkeypatch):
+    """It wrote drc.json there, so the next place took the folder for a build's and deleted it."""
+    from boardwright import check, env
+    monkeypatch.setattr(env, "kicad_cli", lambda: pytest.fail("ran KiCad"))
+    (tmp_path / "out").mkdir()
+    (tmp_path / "out" / "thesis.odt").write_text("mine")
+    with pytest.raises(Usage, match="didn't write"):
+        check.check(tmp_path)
+    assert _tree(tmp_path) == {"out/thesis.odt": b"mine"}
+
+
+def test_an_out_folder_holding_only_a_link_is_refused(tmp_path, tmp_path_factory):
+    (tmp_path / "out").mkdir()
+    (tmp_path / "out" / "data").symlink_to(tmp_path_factory.mktemp("away"))
+    with pytest.raises(Usage, match="didn't write"):
+        build.clean(tmp_path, "b")
+    assert (tmp_path / "out" / "data").is_symlink()
+
+
+def test_a_link_in_libs_a_build_does_not_write_to_is_left(board, tmp_path_factory):
+    (board / "libs" / "3dmodels").symlink_to(tmp_path_factory.mktemp("away"))
+    build.clean(board, "b")
+    assert (board / "libs" / "3dmodels").is_symlink()
+
+
+def test_check_without_a_board_py_name_uses_the_folder(tmp_path):
+    """An existing project's board.py may be something else."""
+    from boardwright import check
+    assert check._name(tmp_path) == tmp_path.name
+    (tmp_path / "board.py").write_text("LED = 13\n")
+    assert check._name(tmp_path) == tmp_path.name
+    (tmp_path / "board.py").write_text("import digitalio_nope\n")
+    with pytest.raises(Usage, match="does not load.*digitalio_nope"):
+        check._name(tmp_path)
 
 
 def test_check_reads_the_board_board_py_names(tmp_path):
