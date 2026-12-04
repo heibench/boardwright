@@ -34,7 +34,9 @@ def test_an_out_folder_boardwright_did_not_write_is_refused(board):
     for f in ("placement.json", "gerbers/b.gbr"):
         (board / "out" / f).unlink()
     (board / "out" / "gerbers").rmdir()
-    (board / "out" / "firmware.bin").write_text("mine")
+    for f in ("firmware.bin", "bom.csv", "gerbers/mine.gbr"):           # names any KiCad user may have
+        (board / "out" / f).parent.mkdir(exist_ok=True)
+        (board / "out" / f).write_text("mine")
     before = _tree(board)
     with pytest.raises(Usage, match="didn't write"):
         build.clean(board, "b")
@@ -60,9 +62,66 @@ def test_an_empty_out_folder_is_replaced(tmp_path):
     assert not (tmp_path / "out").exists()
 
 
-@pytest.mark.parametrize("libs", ["libs", "libs/mine", "./libs/../libs"])
+def test_an_out_that_is_a_file_is_refused(tmp_path):
+    (tmp_path / "out").write_text("mine")
+    with pytest.raises(Usage, match="not a folder of its own"):
+        build.clean(tmp_path, "b")
+    assert (tmp_path / "out").read_text() == "mine"
+
+
+@pytest.mark.parametrize("keep", [build.SCH_OUT, ("drc.json",), ("gerbers/",)])
+def test_an_out_folder_left_by_a_partial_run_is_replaced(tmp_path, keep):
+    """A build that failed after keeping the schematic reports; check alone; check that failed at once."""
+    (tmp_path / "out").mkdir()
+    for n in keep:
+        (tmp_path / "out" / n).mkdir() if n.endswith("/") else (tmp_path / "out" / n).write_text("x")
+    build.clean(tmp_path, "b")
+    assert not (tmp_path / "out").exists()
+
+
+@pytest.mark.parametrize("link", ["libs", "libs/M.kicad_sym", "libs/M.pretty", "sym-lib-table", "fp-lib-table"])
+def test_a_link_where_a_build_writes_is_refused(board, tmp_path_factory, link):
+    """Written through, it lost the user's file behind it."""
+    if link == "libs":
+        (board / "libs" / "Device.kicad_sym").unlink()
+        (board / "libs").rmdir()
+    (board / link).symlink_to(tmp_path_factory.mktemp("away"))
+    before = _tree(board)
+    with pytest.raises(Usage, match="is a link"):
+        build.clean(board, "b")
+    assert _tree(board) == before
+
+
+@pytest.mark.parametrize("entry", [".", ".."])
+def test_a_libs_entry_around_libs_skips_it(tmp_path, entry, monkeypatch):
+    """`LIBS = ["."]` found the user's libs/Mine.kicad_sym, and the build wrote over it."""
+    from boardwright import env, project
+    stock = tmp_path / "stock"
+    stock.mkdir()
+    monkeypatch.setattr(project, "_dirs", lambda: (stock, stock))
+    monkeypatch.setattr(env, "use_libraries", lambda sym, fp: None)
+    d = tmp_path / "in" / "b"
+    for f in ("libs/Mine.kicad_sym", "Beside.kicad_sym"):
+        (d / f).parent.mkdir(parents=True, exist_ok=True)
+        (d / f).write_text(f)
+    project.merge_libs([(d / entry).resolve()], d)
+    assert [p.name for p in (d / ".libmerge" / "symbols").iterdir()] == ["Beside.kicad_sym"]
+
+
+def test_check_reads_the_board_board_py_names(tmp_path):
+    """After NAME changed, check tested and exported the old board still in the folder."""
+    from boardwright import check
+    d = tmp_path / "old"
+    d.mkdir()
+    (d / "board.py").write_text("NAME = 'new'\n")
+    files = {a for s in check.steps(d) for a in s if a.endswith((".kicad_pcb", ".kicad_sch"))}
+    assert files == {str(d / "new.kicad_pcb"), str(d / "new.kicad_sch")}
+
+
+@pytest.mark.parametrize("libs", ["libs", "libs/mine", "./libs/../libs", "link"])
 def test_a_library_kept_in_libs_is_refused(tmp_path, libs):
     (tmp_path / "libs" / "mine").mkdir(parents=True)
+    (tmp_path / "link").symlink_to(tmp_path / "libs" / "mine")
     (tmp_path / "libs" / "Mine.kicad_sym").write_text("mine")
     (tmp_path / "board.py").write_text(f"NAME = 'b'\nLIBS = [{libs!r}]\n")
     before = _tree(tmp_path)

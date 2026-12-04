@@ -11,10 +11,14 @@ the command line).
 - **Data loss:** `place` and `gen` deleted everything in the board's folder
   but `board.py`, `libs/`, the library tables and `notes.md`: a `.git`
   folder, scripts and your own libraries included (#266). They now remove
-  only `out/` and the board's own KiCad files. An `out/` that is a symlink,
-  or that boardwright didn't write, is refused (exit 64) and left alone.
-- **Data loss:** a `LIBS` entry inside `libs/` had your symbol libraries there
-  overwritten with only the symbols in use. It is refused (exit 64) (#266).
+  only `out/` and the board's own KiCad files. An `out/` with files in it but
+  neither `placement.json` nor `drc.json` nor all the schematic reports is
+  refused (exit 64) and left alone, and so is a link where a build writes.
+- **Data loss:** a symbol library of yours in `libs/`, found through `LIBS`,
+  was overwritten with only the symbols in use (#266). A `LIBS` entry inside
+  `libs/` is refused (exit 64), and one that contains it skips it.
+- `check` reads the board named by `board.py`'s `NAME`, not by its folder, so
+  it can't test and export an older board left there (#266).
 - Schematic parity no longer reports a net conflict on a generated board's
   no-connect pad when its pin has a "/" or a space in its name (the Arduino
   Nano's `D1/TX`), no name (a resistor's), or its number for a name (a

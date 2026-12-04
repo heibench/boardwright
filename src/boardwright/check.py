@@ -20,7 +20,8 @@ _SVG = ["pcb", "export", "svg", "--exclude-drawing-sheet", "--page-size-mode", "
 
 
 def steps(d: Path, quick: bool = False) -> list[list[str]]:
-    n = d.name
+    # the build names the files by NAME; the folder's name can be an older board's (#266)
+    n = env.load_source(d / "board.py", "board_def").NAME if (d / "board.py").exists() else d.name
     pcb, sch, o = str(d / f"{n}.kicad_pcb"), str(d / f"{n}.kicad_sch"), d / "out"
     s = [
         ["pcb", "drc", "--format", "json", "--severity-all", "--schematic-parity",

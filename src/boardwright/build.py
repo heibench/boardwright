@@ -25,7 +25,6 @@ from .review import review
 from .verify import compare
 
 SCH_OUT = ("erc.json", "netlist.xml", "bom.csv", "schematic.pdf")
-OUT_MARKS = ("placement.json", "drc.json", "gerbers", *SCH_OUT)       # one of these in out/ says boardwright made it
 
 
 def load(board_dir: Path):
@@ -46,16 +45,21 @@ def load(board_dir: Path):
 def clean(d: Path, name: str) -> None:
     """Remove what an earlier build of board `name` wrote, out/ and its KiCad
     files, and nothing else: the folder may hold a repo or your own files (#266)."""
-    out = d / "out"
+    out, libs = d / "out", d / "libs"
+    for p in (libs, *libs.rglob("*"), d / "sym-lib-table", d / "fp-lib-table"):
+        if p.is_symlink():                          # written through, it loses the file it points to
+            raise Usage(f"{p} is a link, and a build writes there. Move it. Nothing was changed.")
     if out.is_symlink() or (out.exists() and not out.is_dir()):
         raise Usage(f"{out} is not a folder of its own; a build replaces out/. Move it. Nothing was changed.")
-    if out.exists() and any(out.iterdir()) and not any((out / n).exists() for n in OUT_MARKS):
+    # place always leaves placement.json, and check drc.json; a build that fails early, the kept schematic reports
+    ours = any((out / n).exists() for n in ("placement.json", "drc.json")) or all((out / n).exists() for n in SCH_OUT)
+    if not ours and any(p.is_symlink() or not p.is_dir() for p in out.rglob("*")):
         raise Usage(f"{out} holds files boardwright didn't write; a build replaces out/. Move them. Nothing was changed.")
     if out.exists():
         shutil.rmtree(out)
-    ours = {f"{name}{ext}" for ext in (".kicad_sch", ".kicad_pcb", ".kicad_pro", ".kicad_prl")}
+    files = {f"{name}{ext}" for ext in (".kicad_sch", ".kicad_pcb", ".kicad_pro", ".kicad_prl")}
     for p in d.iterdir():
-        if p.name in ours:
+        if p.name in files:
             p.unlink()
 
 
