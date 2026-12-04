@@ -69,9 +69,7 @@ def spec(d: Path):
 
 
 def out_dir(d: Path) -> Path:
-    o = d / "boardwright_out"
-    o.mkdir(exist_ok=True)
-    return o
+    return env.out_dir(d / "boardwright_out")
 
 
 def info(d: Path) -> int:

@@ -377,10 +377,12 @@ def revert_check(b, out: Path, live_text: str) -> None:
 
 
 def _out_default(b) -> Path:
+    from . import env
     try:
-        return Path(b.get_project().path) / "boardwright_out"
+        d = Path(b.get_project().path)
     except Exception:
-        return Path.cwd() / "boardwright_out"
+        d = Path.cwd()
+    return env.out_dir(d / "boardwright_out")       # a folder that fails to make is not a cue for the cwd
 
 
 def _layer(name: str):

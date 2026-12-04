@@ -413,8 +413,7 @@ def _netlist(d: Path, pcb: Path, given: str | None) -> Path:
     sch_file = pcb.with_suffix(".kicad_sch")
     if not sch_file.exists():
         raise EnvironmentFault(f"no schematic {sch_file.name} beside {pcb.name}")
-    out = d / "boardwright_out"
-    out.mkdir(exist_ok=True)
+    out = env.out_dir(d / "boardwright_out")
     nl = out / "netlist.net"
     # update also takes the netlist itself, which needs no kicad-cli here (#144)
     hint = (f"\nOr export the netlist where KiCad works and pass it: `kicad-cli sch export netlist --format kicadsexpr "

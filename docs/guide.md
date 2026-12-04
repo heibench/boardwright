@@ -138,7 +138,9 @@ The project keeps its own schematic, libraries and rules. An optional
 `MOVE` entry may carry a fourth item placing the part's text, in the same
 board-relative mm: `{"ref": (x, y[, angle]), "value": (x, y[, angle])}`; the
 angle stays as it was unless given.
-Outputs go to `<project dir>/boardwright_out/`. The board file is edited in
+Outputs go to `<project dir>/boardwright_out/`, which carries a `.gitignore`
+that keeps it out of git, all but `drc_baseline.json`, the DRC findings the
+project has accepted, for you to commit. The board file is edited in
 place: commit before `apply` or `reroute`.
 
 - `info` and the preview work with no KiCad call, on any size of board
