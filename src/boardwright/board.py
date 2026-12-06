@@ -79,14 +79,24 @@ def create(sch: Path, pcb: Path, w: float, h: float, layers: int, circuit) -> No
     nets = list(dict.fromkeys(n for p in circuit.parts for n in p.pins.values() if n))
     codes = {n: i for i, n in enumerate(nets, 1)}
     fps = []
+    pins: dict[str, dict] = {}                      # a part's units share one footprint (#264)
     for p in circuit.parts:
+        for num, net in p.pins.items():
+            if net and pins.setdefault(p.ref, {}).setdefault(num, net) != net:
+                from .errors import Usage
+                raise Usage(f"{p.ref} pin {num} is given two nets, {pins[p.ref][num]} and {net}")
+    done = set()
+    for p in circuit.parts:
+        if p.ref in done:
+            continue
+        done.add(p.ref)
         if not p.footprint:
             raise ValueError(f"{p.ref} has no footprint")
         mod, why = _library_footprint(d, p.footprint)
         if mod is None:
             raise ValueError(f"{p.ref}: footprint {p.footprint} not found ({why})")
         fp = new_footprint(mod.read_text(encoding="utf-8"), p.footprint, {"ref": p.ref, "value": p.value}, None, 0, 0, {})
-        fps.append(_with_pad_nets(fp, {num: net for num, net in p.pins.items() if net}, codes))
+        fps.append(_with_pad_nets(fp, pins.get(p.ref, {}), codes))
     ox, oy = (A4[0] - w) / 2, (A4[1] - h) / 2
     corners = [(ox, oy), (ox + w, oy), (ox + w, oy + h), (ox, oy + h)]
     edge = "".join(

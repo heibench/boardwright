@@ -64,7 +64,7 @@ KiCad and the review found nothing, not that the board has been built.
 | Name | Meaning |
 |------|---------|
 | `NAME`, `W`, `H` | project name, board size in mm |
-| `CIRCUIT` | `Circuit(title)`; `c.add(ref, "Lib:Symbol", value, "Lib:Footprint", {pin: net or None}, bom=True)`; `c.groups` lays the schematic out in blocks |
+| `CIRCUIT` | `Circuit(title)`; `c.add(ref, "Lib:Symbol", value, "Lib:Footprint", {pin: net or None}, unit=1, bom=True)`; a multi-unit part is one `add` per unit under one reference, each with its own `unit`, all on one footprint; add every unit, even an unused one with its pins `None`, or KiCad's ERC reports it missing; `c.groups` lays the schematic out in blocks |
 | `PLACE` | `ref -> (x, y, rot)` or `(x, y, rot, "B")`; or `pad_at(pad, target, dx, dy, rot or toward, side)` to put a named pad at a pin of a fixed part or at a point |
 | `LIBS` | directories with your own `*.kicad_sym` / `*.pretty`, relative to the board dir |
 | `LAYERS`, `PLANES` | `4` and `{"In1.Cu": "GND", "In2.Cu": "GND"}`; plane layers are closed to the autorouter |

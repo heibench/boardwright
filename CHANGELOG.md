@@ -8,6 +8,14 @@ the command line).
 ## [Unreleased]
 
 ### Fixed
+- A part added unit by unit, a dual op-amp's two amplifiers and its power
+  unit say, is one part on a generated board: one footprint with every
+  unit's nets, and each unit drawn apart on the schematic (#264). It got one
+  footprint per unit, the units were drawn on top of one another, and `gen`
+  ended in an internal error. A named no-connect pin on a multi-unit symbol
+  is named with its unit's letter, as KiCad names it (`U1B-…`). A second
+  `add` of a reference must be another unit of the same part, and one pin
+  given two nets by two units is refused (exit 64).
 - Pins stacked at one point and left open, a USB-C connector's four VBUS
   pins say, are one net on a generated board, named as KiCad names it: the
   least of the pins' own `unconnected-(…)` names as text, so a pin's name

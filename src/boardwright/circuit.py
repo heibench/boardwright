@@ -47,7 +47,17 @@ class Circuit:
     groups: list[list[str]] | None = None
 
     def add(self, ref, lib_id, value, footprint, pins, unit=1, bom=True) -> Part:
+        """A part, or one unit of a multi-unit part: add each unit under the same
+        reference with its own unit number; they share one footprint (#264)."""
         p = Part(ref, lib_id, value, footprint, {str(k): v for k, v in pins.items()}, unit, bom)
+        for q in self.parts:
+            if q.ref != ref:
+                continue
+            if (q.lib_id, q.value, q.footprint) != (lib_id, value, footprint):
+                raise Usage(f"{ref} is added twice as different parts ({q.lib_id}, {q.value}, {q.footprint} and "
+                            f"{lib_id}, {value}, {footprint}); a part's units share its symbol, value and footprint")
+            if q.unit == unit:
+                raise Usage(f"{ref} unit {unit} is added twice; give each unit of a part its own unit number")
         self.parts.append(p)
         return p
 
@@ -166,9 +176,10 @@ def _pack(c: Circuit, items: list[tuple[str, tuple]], width: float) -> tuple[dic
 
     Returns key -> origin offset, used width, used height.
     """
-    groups = [list(g) for g in (c.groups or [])]
-    grouped = {r for g in groups for r in g}
-    rest = [k for k, _ in items if k not in grouped]
+    keys = [k for k, _ in items]                    # (ref, unit): a part's units are drawn apart (#264)
+    groups = [[k for r in g for k in keys if k[0] == r] for g in (c.groups or [])]
+    grouped = {k for g in groups for k in g}
+    rest = [k for k in keys if k not in grouped]
     if rest:
         groups.append(rest)
     ext = dict(items)
@@ -285,13 +296,23 @@ def _q(s: str) -> str:
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "\\r") + '"'
 
 
-def _nc_net(ref: str, num: str, name: str) -> str:
+def _unit_letter(unit: int) -> str:
+    """KiCad's letter for a unit: A to Z, then AA, AB, ..."""
+    s = ""
+    while unit > 0:
+        unit, r = divmod(unit - 1, 26)
+        s = chr(ord("A") + r) + s
+    return s
+
+
+def _nc_net(ref: str, num: str, name: str, unit: int = 0) -> str:
     """KiCad's own net name for a no-connect pin: "/" in the pin's name stored as
     {slash} and a space as _, and no name at all for a pin with none ("" or ~) or
-    named as its number."""
+    named as its number. A named pin of a multi-unit symbol (unit given) has its
+    unit's letter after the reference, U1A (#264)."""
     if name in ("", "~", num):
         return f"unconnected-({ref}-Pad{num})"
-    return f"unconnected-({ref}-{_stored(name).replace(' ', '_')}-Pad{num})"
+    return f"unconnected-({ref}{_unit_letter(unit)}-{_stored(name).replace(' ', '_')}-Pad{num})"
 
 
 def _pin_at(sd: Symbol, unit: int, num: str, x: float, y: float, r: int) -> tuple[float, float]:
@@ -348,7 +369,7 @@ def write_schematic(c: Circuit, path: Path) -> dict:
         for _num, net in p.pins.items():
             if net:
                 pin_types.setdefault(net, set())
-    items = [(p.ref, _extent(p, syms[p.lib_id])) for p in c.parts]
+    items = [((p.ref, p.unit), _extent(p, syms[p.lib_id])) for p in c.parts]
     for paper, pw, ph in PAPERS:  # noqa: B007 (used after the loop)
         pos, uw, uh = _pack(c, items, pw - 2 * MARGIN)
         if uh <= ph - 2 * MARGIN - TITLE_H:
@@ -358,7 +379,7 @@ def write_schematic(c: Circuit, path: Path) -> dict:
     placed, wires, ncs, labels = [], [], [], []
     for p in c.parts:
         sd = syms[p.lib_id]
-        ox, oy = pos[p.ref]
+        ox, oy = pos[(p.ref, p.unit)]
         r = _rot_of(p, sd)
         x, y = _on_grid(_snap(MARGIN + ox)), _on_grid(_snap(MARGIN + oy))
         sid = mint(sheet, "symbol", p.ref, p.unit)
@@ -385,6 +406,7 @@ def write_schematic(c: Circuit, path: Path) -> dict:
         stack = {num: _pin_at(sd, p.unit, num, x, y, r) if defined[num].pin_type != "no_connect" else num
                  for num in p.pins}
         stacks: dict = {}
+        letter = p.unit if max((q.unit for q in sd.pins), default=0) > 1 else 0       # U1A on a multi-unit symbol
         for num, at in stack.items():
             stacks.setdefault(at, []).append(num)
         for nums in stacks.values():
@@ -399,7 +421,7 @@ def write_schematic(c: Circuit, path: Path) -> dict:
                 ncs.append((_on_grid(px), _on_grid(py)))
                 # KiCad names an open stack by the least of its pins' own names, compared whole as
                 # text in the stored form: the pin's name counts before its number
-                c.nc_nets.append((p.ref, num, min(_nc_net(p.ref, n, defined[n].name) for n in stacks[stack[num]])))
+                c.nc_nets.append((p.ref, num, min(_nc_net(p.ref, n, defined[n].name, letter) for n in stacks[stack[num]])))
                 continue
             dx, dy = _outward(pin.angle + r)
             ex, ey = px + dx * STUB, py + dy * STUB
