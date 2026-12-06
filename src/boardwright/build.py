@@ -63,8 +63,6 @@ def stored_net_names(m) -> None:
             setattr(m, key, first(getattr(m, key)))
     if getattr(m, "PLANES", None):
         m.PLANES = {layer: s(net) for layer, net in m.PLANES.items()}
-    if getattr(m, "ROUTE_SKIP", None):
-        m.ROUTE_SKIP = [s(n) for n in m.ROUTE_SKIP]
     if getattr(m, "CLASSES", None):
         m.CLASSES = {name: (*v[:4], [s(n) for n in v[4]], *v[5:]) if len(v) > 4 else v for name, v in m.CLASSES.items()}
 

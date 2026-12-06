@@ -19,7 +19,6 @@ VIAS = [("SDA/A4", 3, 3)]
 ZONES = [("SDA/A4", "F.Cu", [(0, 0), (1, 0), (1, 1)])]
 POURS = [("GND", ("F.Cu", "B.Cu")), ("SDA/A4", ("B.Cu",))]
 PLANES = {"In1.Cu": "SDA/A4"}
-ROUTE_SKIP = ["SDA/A4"]
 CLASSES = {"Default": (0.2, 0.25, 0.6, 0.3), "Bus": (0.2, 0.3, 0.6, 0.3, ["SDA/A4"])}
 '''
 NET = "SDA{slash}A4"
@@ -32,7 +31,7 @@ def test_every_key_names_the_net_as_kicad_stores_it(tmp_path):
     assert m.CIRCUIT.pwr_flags == [NET]
     assert [r[0] for r in m.TRACKS + m.VIAS + m.ZONES] == [NET] * 3
     assert m.POURS == [("GND", ("F.Cu", "B.Cu")), (NET, ("B.Cu",))]
-    assert m.PLANES == {"In1.Cu": NET} and m.ROUTE_SKIP == [NET]
+    assert m.PLANES == {"In1.Cu": NET}
     assert m.CLASSES == {"Default": (0.2, 0.25, 0.6, 0.3), "Bus": (0.2, 0.3, 0.6, 0.3, [NET])}
     assert m.TRACKS[0][1:] == ([(1, 1), (2, 1)], 0.25, "F.Cu")
 
