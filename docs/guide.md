@@ -69,6 +69,7 @@ KiCad and the review found nothing, not that the board has been built.
 | `LIBS` | directories with your own `*.kicad_sym` / `*.pretty`, relative to the board dir |
 | `LAYERS`, `PLANES` | `4` and `{"In1.Cu": "GND", "In2.Cu": "GND"}`; plane layers are closed to the autorouter |
 | `CLASSES` | `{"Default": (clearance, track, via, drill), "Power": (..., [nets])}` |
+| | a net named with "/" (`SDA/A4`) is stored as KiCad stores it, `SDA{slash}A4`; every key here takes either form, and `pads` and messages print the stored one |
 | `RULES` | overrides for board minimums (`min_track_width`, ...) |
 | `TRACKS` | hand routes, fixed before the autorouter: `(net, [(x, y), ...], width, layer)` |
 | `VIAS` | `(net, x, y[, size, drill])`, fixed before the autorouter |

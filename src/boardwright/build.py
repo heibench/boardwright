@@ -31,6 +31,7 @@ def load(board_dir: Path):
     from .review_spec import check
     if hasattr(m, "REVIEW"):                        # before placing or routing, not after; None is off (#249)
         m.REVIEW = check(m.REVIEW)
+    stored_net_names(m)
     if getattr(m, "LIBS", None):
         from .project import merge_libs
         libs = (board_dir / "libs").resolve()
@@ -39,6 +40,31 @@ def load(board_dir: Path):
                 raise Usage(f"LIBS {p!r} is in {libs}, which a build writes to; keep your libraries in another folder")
         merge_libs([(board_dir / p).resolve() for p in m.LIBS], board_dir)
     return m
+
+
+def stored_net_names(m) -> None:
+    """Every net name in a board.py as KiCad stores it: "/" as {slash} (#263).
+    KiCad keeps SDA/A4 as SDA{slash}A4 in its files; a board written with the
+    raw name failed schematic parity, and keys naming the net must name the
+    same one. REVIEW reads either form already (#233)."""
+    def s(n):
+        return n.replace("/", "{slash}") if isinstance(n, str) else n
+
+    def first(rows):
+        return [(s(r[0]), *r[1:]) if isinstance(r, (tuple, list)) and r else r for r in rows]
+    c = getattr(m, "CIRCUIT", None)
+    if c is not None:
+        for p in c.parts:
+            p.pins = {k: s(v) for k, v in p.pins.items()}
+        if c.pwr_flags is not None:
+            c.pwr_flags = [s(n) for n in c.pwr_flags]
+    for key in ("TRACKS", "VIAS", "ZONES", "POURS"):
+        if getattr(m, key, None):
+            setattr(m, key, first(getattr(m, key)))
+    if getattr(m, "PLANES", None):
+        m.PLANES = {layer: s(net) for layer, net in m.PLANES.items()}
+    if getattr(m, "CLASSES", None):
+        m.CLASSES = {name: (*v[:4], [s(n) for n in v[4]], *v[5:]) if len(v) > 4 else v for name, v in m.CLASSES.items()}
 
 
 def clean(d: Path, name: str) -> None:
