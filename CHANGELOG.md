@@ -7,6 +7,13 @@ the command line).
 
 ## [Unreleased]
 
+### Fixed
+- A generated board stores a "/" in a net's name as `{slash}`, as KiCad
+  does, so schematic parity no longer reports a net conflict on every pad
+  of a net such as `SDA/A4` (#263). Every `board.py` key that names a net
+  (`CIRCUIT`, `TRACKS`, `VIAS`, `ZONES`, `POURS`, `PLANES`, `ROUTE_SKIP`,
+  `CLASSES`) takes either form; KiCad applies a class to the stored name.
+
 ## [0.18.1] - 2026-12-04
 
 ### Fixed

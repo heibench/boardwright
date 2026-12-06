@@ -99,17 +99,21 @@ c.add("J1", "Connector_Generic:Conn_01x02", "5V", "Connector_PinHeader_2.54mm:Pi
       {1: "+5V", 2: "GND"})
 c.add("R1", "Device:R", "1k", "Resistor_SMD:R_0603_1608Metric", {1: "+5V", 2: None})   # pins with no name
 c.add("Y1", "Device:Crystal", "16M", "Crystal:Crystal_HC49-4H_Vertical", {1: "GND", 2: None})     # named 1 and 2
-PLACE = {"U1": (12, 10, 0), "J1": (40, 10, 0), "R1": (50, 10, 0), "Y1": (50, 30, 0)}
+c.add("R2", "Device:R", "4k7", "Resistor_SMD:R_0603_1608Metric", {1: "SDA/A4", 2: "+5V"})   # a net with / (#263)
+c.add("R3", "Device:R", "4k7", "Resistor_SMD:R_0603_1608Metric", {1: "SDA/A4", 2: "GND"})
+PLACE = {"U1": (12, 10, 0), "J1": (40, 10, 0), "R1": (50, 10, 0), "Y1": (50, 30, 0), "R2": (40, 45, 0),
+         "R3": (50, 45, 0)}
 '''
 
 
 @needs_libs
 def test_place_names_no_connect_pads_as_kicad_does(tmp_path):
-    """Schematic parity called each a net conflict (#261)."""
+    """Schematic parity called each a net conflict (#261, #263)."""
     (tmp_path / "board.py").write_text(NO_CONNECTS)
     assert main(["place", str(tmp_path)]) == 0
     pcb = (tmp_path / "nano.kicad_pcb").read_text()
-    for net in ("unconnected-(U1-D1{slash}TX-Pad1)", "unconnected-(R1-Pad2)", "unconnected-(Y1-Pad2)"):
+    assert '"SDA/A4"' not in pcb
+    for net in ("unconnected-(U1-D1{slash}TX-Pad1)", "unconnected-(R1-Pad2)", "unconnected-(Y1-Pad2)", "SDA{slash}A4"):
         assert f'"{net}"' in pcb, net
 
 
