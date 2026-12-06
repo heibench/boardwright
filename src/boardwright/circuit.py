@@ -397,9 +397,9 @@ def write_schematic(c: Circuit, path: Path) -> dict:
             px, py = _pin_at(sd, p.unit, num, x, y, r)
             if net is None:
                 ncs.append((_on_grid(px), _on_grid(py)))
-                # KiCad names an open stack after the pin whose number sorts first as text
-                first = min(stacks[stack[num]])
-                c.nc_nets.append((p.ref, num, _nc_net(p.ref, first, defined[first].name)))
+                # KiCad names an open stack by the least of its pins' own names, compared whole as
+                # text in the stored form: the pin's name counts before its number
+                c.nc_nets.append((p.ref, num, min(_nc_net(p.ref, n, defined[n].name) for n in stacks[stack[num]])))
                 continue
             dx, dy = _outward(pin.angle + r)
             ex, ey = px + dx * STUB, py + dy * STUB

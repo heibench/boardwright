@@ -33,10 +33,11 @@ def compare(c: Circuit, netlist_xml: Path) -> list[str]:
             close = [n for n, m in got.items() if m & members]
             problems.append(f"net {name} {sorted(members)} not in KiCad netlist; overlaps {close}")
     want_sets = {m for m in want.values() if len(m) > 1}
-    # pins left open that KiCad joins because they are stacked at one point (#265)
+    # one part's pins left open that KiCad joins because they are stacked at one point (#265);
+    # open pins on two parts that KiCad joins (hidden power pins by name, say) are still reported
     open_pins = {(p.ref, pin) for p in c.parts for pin, net in p.pins.items() if net is None}
     for m, n in got_by_members.items():
-        if m not in want_sets and not m <= open_pins:
+        if m not in want_sets and not (m <= open_pins and len({r for r, _p in m}) == 1):
             problems.append(f"KiCad net {n} {sorted(m)} was not declared")
     for p in c.parts:
         if fps.get(p.ref) != p.footprint:
