@@ -8,6 +8,12 @@ the command line).
 ## [Unreleased]
 
 ### Fixed
+- Pins stacked at one point and left open, a USB-C connector's four VBUS
+  pins say, are one net on a generated board, named as KiCad names it: after
+  the pin whose number sorts first as text (#265). Each pad had its own net,
+  so schematic parity and `verify` failed. Stacked pins of type `no_connect`
+  stay apart, as in KiCad. A stack given two nets, or a net and an open pin,
+  is refused (exit 64): KiCad joins them.
 - A generated board stores a "/" in a net's name as `{slash}`, as KiCad
   does, so schematic parity no longer reports a net conflict on every pad
   of a net such as `SDA/A4` (#263). Every `board.py` key that names a net

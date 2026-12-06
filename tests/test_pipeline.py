@@ -101,19 +101,24 @@ c.add("R1", "Device:R", "1k", "Resistor_SMD:R_0603_1608Metric", {1: "+5V", 2: No
 c.add("Y1", "Device:Crystal", "16M", "Crystal:Crystal_HC49-4H_Vertical", {1: "GND", 2: None})     # named 1 and 2
 c.add("R2", "Device:R", "4k7", "Resistor_SMD:R_0603_1608Metric", {1: "SDA/A4", 2: "+5V"})   # a net with / (#263)
 c.add("R3", "Device:R", "4k7", "Resistor_SMD:R_0603_1608Metric", {1: "SDA/A4", 2: "GND"})
+from boardwright.circuit import library_symbol                                              # stacked VBUS (#265)
+USB = "Connector:USB_C_Receptacle_USB2.0_16P"
+c.add("J2", USB, "USB", "Connector_USB:USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal",
+      {p.number: ("GND" if p.name in ("GND", "SHIELD") else None) for p in library_symbol(USB).pins})
 PLACE = {"U1": (12, 10, 0), "J1": (40, 10, 0), "R1": (50, 10, 0), "Y1": (50, 30, 0), "R2": (40, 45, 0),
-         "R3": (50, 45, 0)}
+         "R3": (50, 45, 0), "J2": (65, 30, 0)}
 '''
 
 
 @needs_libs
 def test_place_names_no_connect_pads_as_kicad_does(tmp_path):
-    """Schematic parity called each a net conflict (#261, #263)."""
+    """Schematic parity called each a net conflict (#261, #263, #265)."""
     (tmp_path / "board.py").write_text(NO_CONNECTS)
     assert main(["place", str(tmp_path)]) == 0
     pcb = (tmp_path / "nano.kicad_pcb").read_text()
-    assert '"SDA/A4"' not in pcb
-    for net in ("unconnected-(U1-D1{slash}TX-Pad1)", "unconnected-(R1-Pad2)", "unconnected-(Y1-Pad2)", "SDA{slash}A4"):
+    assert '"SDA/A4"' not in pcb and "unconnected-(J2-VBUS-PadB9)" not in pcb
+    for net in ("unconnected-(U1-D1{slash}TX-Pad1)", "unconnected-(R1-Pad2)", "unconnected-(Y1-Pad2)", "SDA{slash}A4",
+                "unconnected-(J2-VBUS-PadA4)"):
         assert f'"{net}"' in pcb, net
 
 

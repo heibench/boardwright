@@ -16,6 +16,7 @@ from pathlib import Path
 
 from . import env
 from .copper import blocks
+from .errors import Usage
 from .sch import _cache_entry, _flatten, _stored, _symbol_blocks
 
 GRID = 2.54
@@ -380,12 +381,25 @@ def write_schematic(c: Circuit, path: Path) -> dict:
         unassigned = set(defined) - set(p.pins)
         if unassigned:
             raise ValueError(f"{p.ref}: pins {sorted(unassigned)} not assigned (use None for NC)")
+        # pins at one point are one net in KiCad, but for pins of type no_connect, which it keeps apart (#265)
+        stack = {num: _pin_at(sd, p.unit, num, x, y, r) if defined[num].pin_type != "no_connect" else num
+                 for num in p.pins}
+        stacks: dict = {}
+        for num, at in stack.items():
+            stacks.setdefault(at, []).append(num)
+        for nums in stacks.values():
+            if len({p.pins[n] for n in nums}) > 1:
+                raise Usage(f"{p.ref}: pins {', '.join(sorted(nums))} are stacked, one point in the symbol, so "
+                            f"KiCad joins them; give them one net, or leave all of them open "
+                            f"(now {', '.join(f'{n}: {p.pins[n]}' for n in sorted(nums))})")
         for num, net in p.pins.items():
             pin = defined[num]
             px, py = _pin_at(sd, p.unit, num, x, y, r)
             if net is None:
                 ncs.append((_on_grid(px), _on_grid(py)))
-                c.nc_nets.append((p.ref, num, _nc_net(p.ref, num, pin.name)))
+                # KiCad names an open stack after the pin whose number sorts first as text
+                first = min(stacks[stack[num]])
+                c.nc_nets.append((p.ref, num, _nc_net(p.ref, first, defined[first].name)))
                 continue
             dx, dy = _outward(pin.angle + r)
             ex, ey = px + dx * STUB, py + dy * STUB
