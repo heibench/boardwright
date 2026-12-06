@@ -137,3 +137,46 @@ def test_no_connect_pads_pass_schematic_parity(tmp_path):
     subprocess.run([*env.kicad_cli(), "pcb", "drc", "--format", "json", "--severity-all", "--schematic-parity",
                     "-o", str(report), str(tmp_path / "nano.kicad_pcb")], check=True, capture_output=True)
     assert json.loads(report.read_text())["schematic_parity"] == []
+
+
+MULTI_UNIT = '''
+from boardwright.circuit import Circuit
+
+NAME = "mu"
+W, H = 50, 30
+CIRCUIT = c = Circuit("mu")
+SO8 = "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
+c.add("J1", "Connector_Generic:Conn_01x03", "IO", "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical",
+      {1: "+5V", 2: "GND", 3: "OUT"})
+c.add("U1", "Amplifier_Operational:LM2904", "LM2904", SO8, {1: "OUT", 2: "OUT", 3: "GND"}, unit=1)
+c.add("U1", "Amplifier_Operational:LM2904", "LM2904", SO8, {5: "GND", 6: None, 7: None}, unit=2)
+c.add("U1", "Amplifier_Operational:LM2904", "LM2904", SO8, {4: "GND", 8: "+5V"}, unit=3)
+PLACE = {"J1": (8, 15, 0), "U1": (30, 15, 0)}
+'''
+
+
+@needs_libs
+def test_place_makes_one_footprint_of_a_part_added_unit_by_unit(tmp_path):
+    """It made one per unit, and gen ended in an internal error (#264)."""
+    (tmp_path / "board.py").write_text(MULTI_UNIT)
+    assert main(["place", str(tmp_path)]) == 0
+    pcb = (tmp_path / "mu.kicad_pcb").read_text()
+    assert pcb.count('(property "Reference" "U1"') == 1
+    assert '"unconnected-(U1B---Pad6)"' in pcb and '"unconnected-(U1-Pad7)"' in pcb
+
+
+@pytest.mark.kicad
+@needs_libs
+@needs_kicad
+def test_a_part_added_unit_by_unit_passes_schematic_parity(tmp_path):
+    import json
+    import subprocess
+
+    from boardwright import env
+
+    (tmp_path / "board.py").write_text(MULTI_UNIT)
+    assert main(["place", str(tmp_path)]) == 0
+    report = tmp_path / "drc.json"
+    subprocess.run([*env.kicad_cli(), "pcb", "drc", "--format", "json", "--severity-all", "--schematic-parity",
+                    "-o", str(report), str(tmp_path / "mu.kicad_pcb")], check=True, capture_output=True)
+    assert json.loads(report.read_text())["schematic_parity"] == []

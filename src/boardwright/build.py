@@ -410,16 +410,21 @@ def check_parts(c, d: Path) -> None:
     """Every pin a part uses must exist as a pad on its footprint (catches a wrong
     footprint or a custom symbol/footprint pair that disagree)."""
     problems = []
+    used: dict[str, set] = {}                       # a part's units together (#264)
     for p in c.parts:
-        if not p.footprint or not p.pins:
+        used.setdefault(p.ref, set()).update(p.pins)
+    seen = set()
+    for p in c.parts:
+        if not p.footprint or not p.pins or p.ref in seen:
             continue
+        seen.add(p.ref)
         nick, name = p.footprint.split(":")
         mod = (d / "libs" / f"{nick}.pretty" / f"{name}.kicad_mod").read_text(encoding="utf-8")
         padnames = set(re.findall(r'\(pad "([^"]*)"', mod))
-        missing = sorted(set(p.pins) - padnames)
+        missing = sorted(used[p.ref] - padnames)
         if missing:
             problems.append(f"{p.ref}: {p.lib_id} pins {missing} have no pad on {p.footprint}")
-        unused = sorted(padnames - set(p.pins) - {""})
+        unused = sorted(padnames - used[p.ref] - {""})
         if unused:
             print(f"note: {p.ref} footprint pads {unused} have no symbol pin")
     if problems:
