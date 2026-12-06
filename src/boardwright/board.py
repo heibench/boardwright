@@ -79,12 +79,9 @@ def create(sch: Path, pcb: Path, w: float, h: float, layers: int, circuit) -> No
     nets = list(dict.fromkeys(n for p in circuit.parts for n in p.pins.values() if n))
     codes = {n: i for i, n in enumerate(nets, 1)}
     fps = []
-    pins: dict[str, dict] = {}                      # a part's units share one footprint (#264)
-    for p in circuit.parts:
-        for num, net in p.pins.items():
-            if net and pins.setdefault(p.ref, {}).setdefault(num, net) != net:
-                from .errors import Usage
-                raise Usage(f"{p.ref} pin {num} is given two nets, {pins[p.ref][num]} and {net}")
+    pins: dict[str, dict] = {}                      # a part's units share one footprint (#264); write_schematic
+    for p in circuit.parts:                         # has refused a pin given two nets
+        pins.setdefault(p.ref, {}).update({num: net for num, net in p.pins.items() if net})
     done = set()
     for p in circuit.parts:
         if p.ref in done:

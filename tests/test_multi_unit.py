@@ -73,15 +73,15 @@ def test_the_board_has_one_footprint_with_every_units_nets(tmp_path):
 
 @needs_libs
 def test_one_pin_given_two_nets_by_two_units_is_refused(tmp_path):
-    from boardwright import board, env
-    from boardwright.project import vendor_libs
+    """Before the schematic is written, so place and gen exit 64, not 2."""
     c = Circuit("t")
-    c.add("U1", OPAMP, "LM358", SO8, {1: "OUT", 2: "OUT", 3: "IN", 4: "GND"}, unit=1)
-    c.add("U1", OPAMP, "LM358", SO8, {5: "GND", 6: None, 7: None, 4: "VEE"}, unit=2)
-    with env.library_scope(), pytest.raises(Usage, match="U1 pin 4 is given two nets"):
-        env.use_libraries()
-        vendor_libs(c, tmp_path)
-        board.create(tmp_path / "t.kicad_sch", tmp_path / "t.kicad_pcb", 30, 20, 2, c)
+    c.add("U1", OPAMP, "LM358", SO8, {1: "OUT", 2: "OUT", 3: "IN"}, unit=1)
+    c.add("U1", OPAMP, "LM358", SO8, {5: "GND", 6: None, 7: None}, unit=2)
+    c.add("U1", OPAMP, "LM358", SO8, {4: "GND", 8: "+5V"}, unit=3)
+    c.parts[0].pins["4"] = "VEE"                    # pin 4 is unit 3's, given again by unit 1
+    with pytest.raises(Usage, match="U1 pin 4 is given two nets by two units, VEE and GND"):
+        write_schematic(c, tmp_path / "t.kicad_sch")
+    assert not (tmp_path / "t.kicad_sch").exists()
 
 
 def _two_units_and_a_shared_pin(lib):
@@ -99,8 +99,10 @@ def _two_units_and_a_shared_pin(lib):
 
 
 @needs_libs
-def test_a_pin_on_every_unit_is_assigned_with_unit_1(tmp_path):
-    """A pin on every unit (unit 0) counts as unit 1's, so unit 2 need not give it."""
+def test_a_pin_on_every_unit_is_wired_on_every_unit(tmp_path):
+    """A pin on every unit (unit 0) is given once, by any unit, and wired on each
+    unit that draws it. It was wired on unit 1 only, and KiCad's ERC put the pad
+    on two nets."""
     from boardwright import env
     from boardwright.project import merge_libs
     lib = tmp_path / "lib"
@@ -112,7 +114,18 @@ def test_a_pin_on_every_unit_is_assigned_with_unit_1(tmp_path):
     c.add("U1", "Prb:DUAL", "D", fp, {2: "B"}, unit=2)
     with env.library_scope():
         merge_libs([lib], tmp_path)
-        write_schematic(c, tmp_path / "t.kicad_sch")          # no "pins [3] not assigned"
+        write_schematic(c, tmp_path / "t.kicad_sch")
+        assert (tmp_path / "t.kicad_sch").read_text().count('(global_label "GND"') == 2
+        given_by_2 = Circuit("t")
+        given_by_2.add("U1", "Prb:DUAL", "D", fp, {1: "A"}, unit=1)
+        given_by_2.add("U1", "Prb:DUAL", "D", fp, {2: "B", 3: "GND"}, unit=2)
+        write_schematic(given_by_2, tmp_path / "u.kicad_sch")
+        assert (tmp_path / "u.kicad_sch").read_text().count('(global_label "GND"') == 2
+        open_ = Circuit("t")
+        open_.add("U1", "Prb:DUAL", "D", fp, {1: "A", 3: None}, unit=1)
+        open_.add("U1", "Prb:DUAL", "D", fp, {2: "B"}, unit=2)
+        with pytest.raises(Usage, match="U1 pin 3 is drawn on units 1, 2, and KiCad has no way to leave"):
+            write_schematic(open_, tmp_path / "v.kicad_sch")
 
 
 @needs_libs

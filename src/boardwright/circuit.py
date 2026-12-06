@@ -154,15 +154,17 @@ def _rot_pt(x: float, y: float, r: int) -> tuple[float, float]:
     return round(x * math.cos(a) + y * math.sin(a), 4), round(-x * math.sin(a) + y * math.cos(a), 4)
 
 
-def _extent(p: Part, sd: Symbol) -> tuple[float, float, float, float]:
-    """Sheet-space extent of a part relative to its origin, incl. stubs + labels."""
+def _extent(p: Part, sd: Symbol, pins: dict | None = None) -> tuple[float, float, float, float]:
+    """Sheet-space extent of a part relative to its origin, incl. stubs + labels.
+    pins: the whole part's nets, for a pin another unit names (#264)."""
     r = _rot_of(p, sd)
+    pins = p.pins if pins is None else pins
     xs, ys = [-5.0, 5.0], [-5.0, 5.0]
     for pin in sd.pins:
-        if sd.get_pin_unit(pin.number) not in (0, p.unit) or pin.number not in p.pins:
+        if pin.unit not in (0, p.unit) or pin.number not in pins:
             continue
         px, py = _rot_pt(pin.x, -pin.y, r)
-        net = p.pins[pin.number]
+        net = pins[pin.number]
         dx, dy = _outward(pin.angle + r)
         L = 0 if net is None else STUB + 0.85 * len(net) + 3
         xs += [px, px + dx * L]
@@ -369,7 +371,26 @@ def write_schematic(c: Circuit, path: Path) -> dict:
         for _num, net in p.pins.items():
             if net:
                 pin_types.setdefault(net, set())
-    items = [((p.ref, p.unit), _extent(p, syms[p.lib_id])) for p in c.parts]
+    # a part's nets over all its units: a pin several units draw (on every unit, or numbered in two)
+    # is one pad, given once and wired on each unit that draws it (#264)
+    nets_of: dict[str, dict] = {}
+    for p in c.parts:
+        have = nets_of.setdefault(p.ref, {})       # a mounting hole has no pins
+        for num, net in p.pins.items():
+            if num in have and have[num] != net:
+                raise Usage(f"{p.ref} pin {num} is given two nets by two units, {have[num]} and {net}")
+            have[num] = net
+    drawn: dict[tuple[str, str], set] = {}
+    for p in c.parts:
+        for q in syms[p.lib_id].pins:
+            if q.unit in (0, p.unit):
+                drawn.setdefault((p.ref, q.number), set()).add(p.unit)
+    for (ref, num), units in drawn.items():
+        if len(units) > 1 and num in nets_of[ref] and nets_of[ref][num] is None:
+            # each copy's no-connect flag would be its own net, and KiCad's ERC calls that two nets
+            raise Usage(f"{ref} pin {num} is drawn on units {', '.join(map(str, sorted(units)))}, and KiCad has no "
+                        "way to leave such a pin open; give it a net")
+    items = [((p.ref, p.unit), _extent(p, syms[p.lib_id], nets_of[p.ref])) for p in c.parts]
     for paper, pw, ph in PAPERS:  # noqa: B007 (used after the loop)
         pos, uw, uh = _pack(c, items, pw - 2 * MARGIN)
         if uh <= ph - 2 * MARGIN - TITLE_H:
@@ -391,30 +412,28 @@ def write_schematic(c: Circuit, path: Path) -> dict:
         props = (_prop("Reference", p.ref, x, y - 5.08, False) + _prop("Value", p.value or p.lib_id.split(":", 1)[1], x, y - 2.54, False)
                  + _prop("Footprint", p.footprint, x, y, True) + _prop("Datasheet", "~", x, y, True))
         placed.append(_placed(p.lib_id, x, y, r, p.unit, p.bom, sid, props, pin_ids, sheet, p.ref))
-        defined = {}
-        for pin in sd.pins:
-            if p.unit and sd.get_pin_unit(pin.number) not in (0, p.unit):
-                continue
-            defined[pin.number] = pin
+        defined = {q.number: q for q in sd.pins if q.unit in (0, p.unit)}    # the pins this unit draws
         missing = set(p.pins) - set(defined)
         if missing:
             raise ValueError(f"{p.ref} ({p.lib_id}) has no pins {sorted(missing)}")
-        unassigned = set(defined) - set(p.pins)
+        unassigned = set(defined) - set(nets_of[p.ref])
         if unassigned:
             raise ValueError(f"{p.ref}: pins {sorted(unassigned)} not assigned (use None for NC)")
+        # in the order the part gives its pins, then any it draws that another unit gives
+        here = {num: nets_of[p.ref][num] for num in [*p.pins, *(n for n in defined if n not in p.pins)]}
         # pins at one point are one net in KiCad, but for pins of type no_connect, which it keeps apart (#265)
         stack = {num: _pin_at(sd, p.unit, num, x, y, r) if defined[num].pin_type != "no_connect" else num
-                 for num in p.pins}
+                 for num in here}
         stacks: dict = {}
         letter = p.unit if max((q.unit for q in sd.pins), default=0) > 1 else 0       # U1A on a multi-unit symbol
         for num, at in stack.items():
             stacks.setdefault(at, []).append(num)
         for nums in stacks.values():
-            if len({p.pins[n] for n in nums}) > 1:
+            if len({here[n] for n in nums}) > 1:
                 raise Usage(f"{p.ref}: pins {', '.join(sorted(nums))} are stacked, one point in the symbol, so "
                             f"KiCad joins them; give them one net, or leave all of them open "
-                            f"(now {', '.join(f'{n}: {p.pins[n]}' for n in sorted(nums))})")
-        for num, net in p.pins.items():
+                            f"(now {', '.join(f'{n}: {here[n]}' for n in sorted(nums))})")
+        for num, net in here.items():
             pin = defined[num]
             px, py = _pin_at(sd, p.unit, num, x, y, r)
             if net is None:
