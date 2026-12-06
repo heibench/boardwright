@@ -7,6 +7,8 @@ the command line).
 
 ## [Unreleased]
 
+## [0.18.2] - 2026-12-06
+
 ### Fixed
 - A part added unit by unit, a dual op-amp's two amplifiers and its power
   unit say, is one part on a generated board: one footprint with every
@@ -887,7 +889,8 @@ First public release.
 - `boardwright impedance` (IPC-2141 closed form) and `doctor`.
 - Seven example boards and specs for KiCad's own demo projects.
 
-[Unreleased]: https://github.com/heibench/boardwright/compare/v0.18.1...HEAD
+[Unreleased]: https://github.com/heibench/boardwright/compare/v0.18.2...HEAD
+[0.18.2]: https://github.com/heibench/boardwright/compare/v0.18.1...v0.18.2
 [0.18.1]: https://github.com/heibench/boardwright/compare/v0.18.0...v0.18.1
 [0.18.0]: https://github.com/heibench/boardwright/compare/v0.17.8...v0.18.0
 [0.17.8]: https://github.com/heibench/boardwright/compare/v0.17.7...v0.17.8
