@@ -7,6 +7,8 @@ the command line).
 
 ## [Unreleased]
 
+## [0.18.3] - 2026-12-11
+
 ### Fixed
 - A footprint turned onto the back of a board with inner copper has its
   inner-layer items mirrored through the stack, as KiCad flips them: In1.Cu
@@ -902,7 +904,8 @@ First public release.
 - `boardwright impedance` (IPC-2141 closed form) and `doctor`.
 - Seven example boards and specs for KiCad's own demo projects.
 
-[Unreleased]: https://github.com/heibench/boardwright/compare/v0.18.2...HEAD
+[Unreleased]: https://github.com/heibench/boardwright/compare/v0.18.3...HEAD
+[0.18.3]: https://github.com/heibench/boardwright/compare/v0.18.2...v0.18.3
 [0.18.2]: https://github.com/heibench/boardwright/compare/v0.18.1...v0.18.2
 [0.18.1]: https://github.com/heibench/boardwright/compare/v0.18.0...v0.18.1
 [0.18.0]: https://github.com/heibench/boardwright/compare/v0.17.8...v0.18.0
