@@ -7,6 +7,15 @@ the command line).
 
 ## [Unreleased]
 
+### Fixed
+- A footprint turned onto the back of a board with inner copper has its
+  inner-layer items mirrored through the stack, as KiCad flips them: In1.Cu
+  to In2.Cu on four layers (#287). An item on an inner layer kept its layer
+  when `place` put a part on the back or `existing update --body library`
+  redrew a back-side part, and the library pad check read a back-side pad's
+  inner layers unflipped. A library text that reads as a layer name
+  ("F.Cu") keeps its words when redrawn on the back.
+
 ## [0.18.2] - 2026-12-06
 
 ### Fixed

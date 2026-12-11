@@ -8,6 +8,7 @@ from conftest import BOARDS, demo_copy, needs_demos, needs_kicad
 
 from boardwright import update
 from boardwright.cli import main
+from boardwright.ses import copper_layers
 
 NETLIST = """(export
 \t(version "E")
@@ -349,8 +350,41 @@ def test_the_library_drawing_replaces_the_boards(ldo, tmp_path, capsys):
     assert pads(after) == pads(before)                                              # pads, nets and uuids as they were
     for line in ("\n\t\t(at ", '\n\t\t(property "Reference"', '\n\t\t(property "Value"', "\n\t\t(uuid "):
         assert re.search(re.escape(line) + "[^\n]*", after).group(0) == re.search(re.escape(line) + "[^\n]*", before).group(0)
-    assert update.pad_differences(after, lib.read_text()) == []
+    assert update.pad_differences(after, lib.read_text(), 2) == []
     assert after.count("(") == after.count(")")
+
+
+def test_a_back_part_on_four_layers_is_checked_and_redrawn_through_its_inner_layers(ldo, tmp_path, capsys):
+    """#287: on a four-layer board, R1 on the back has pad 1 on In2.Cu, where
+    its library footprint has In1.Cu, and the library's In1.Cu text is redrawn
+    on In2.Cu: KiCad mirrors inner copper through the stack on the back."""
+    from boardwright.board import flip
+
+    _unlink(ldo)
+    _own_copy(ldo)
+    lib = ldo / "libs" / "Mine.pretty" / "R_0805.kicad_mod"
+    mod = lib.read_text()
+    i = mod.index('(pad "1"')
+    mod = mod[:i] + mod[i:].replace('(layers "F.Cu"', '(layers "F.Cu" "In1.Cu"', 1)
+    i = mod.index("\n\t(pad ")
+    lib.write_text(mod[:i] + '\n\t(fp_text user "INNER"\n\t\t(at 0 2 0)\n\t\t(layer "In1.Cu")\n\t\t(effects\n\t\t\t(font\n'
+                   '\t\t\t\t(size 1 1)\n\t\t\t)\n\t\t)\n\t)' + mod[i:])
+    board = ldo / "ldo_breakout.kicad_pcb"
+    t = board.read_text()
+    s, e = update.blocks(t, ("layers",))[0]
+    t = t[:s] + t[s:e].replace('\n\t\t(2 "B.Cu"', '\n\t\t(4 "In1.Cu" signal)\n\t\t(6 "In2.Cu" signal)\n\t\t(2 "B.Cu"', 1) + t[e:]
+    assert len(copper_layers(t)) == 4
+    s, e = next((a, b) for a, b in update._footprints(t) if update._prop(t[a:b], "Reference") == "R1")
+    fp = t[s:e]
+    i = fp.index('(pad "1"')
+    fp = fp[:i] + fp[i:].replace('(layers "F.Cu"', '(layers "F.Cu" "In1.Cu"', 1)
+    board.write_text(t[:s] + flip(fp, 4) + t[e:])
+    assert main(["existing", str(ldo), "update", str(_netlist_with(tmp_path, "R1", "Mine:R_0805")), "--body", "library"]) == 0
+    assert "(pads match; drawing from the library)" in capsys.readouterr().out
+    t = board.read_text()
+    r1 = next(t[a:b] for a, b in update._footprints(t) if update._prop(t[a:b], "Reference") == "R1")
+    assert '"In2.Cu"' in r1 and '"In1.Cu"' not in r1
+    assert re.search(r'\(fp_text user "INNER"\s*\(at [^)]*\)\s*\(layer "In2\.Cu"\)', r1)
 
 
 def test_a_footprint_whose_pads_differ_is_refused(ldo, tmp_path, capsys):
@@ -384,9 +418,9 @@ def test_the_pad_check_reads_a_turned_part_on_the_back_as_kicad_placed_it():
     if lib is None:
         pytest.skip("KiCad's stock footprints not installed")
     mod = (lib / "C_0805_2012Metric.kicad_mod").read_text()
-    assert update.pad_differences(fp, mod) == []
+    assert update.pad_differences(fp, mod, len(copper_layers(t))) == []
     moved = re.sub(r'(\(pad "2" smd roundrect\s*\(at [-\d.]+) ([-\d.]+)', r"\1 0.1", fp, count=1)
-    assert update.pad_differences(moved, mod) == ["pad 2 y: -0.1 on the board, 0 in the library"]
+    assert update.pad_differences(moved, mod, len(copper_layers(t))) == ["pad 2 y: -0.1 on the board, 0 in the library"]
 
 
 def test_coordinates_keep_kicads_precision():
@@ -403,7 +437,7 @@ def test_coordinates_keep_kicads_precision():
     assert "(xy 127.69 154.1375) (xy 133.69 154.1375) (xy 133.69 160.1375)" in fp
     # turned half way round and rebuilt from the library: the zone lands to the nanometre
     turned = fp.replace("\n\t\t(at 130.69 157.1375)", "\n\t\t(at 130.69 157.1375 180)")
-    rebuilt = update.swap(turned, "Lib:Thing", MOD, "library")
+    rebuilt = update.swap(turned, "Lib:Thing", MOD, "library", 2)
     assert "(xy 133.69 160.1375) (xy 127.69 160.1375) (xy 127.69 154.1375)" in rebuilt
 
 
