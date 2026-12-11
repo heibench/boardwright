@@ -144,3 +144,65 @@ def test_a_layer_name_in_a_librarys_text_is_left_as_written():
     out = update.swap(fp, "Lib:Words", mod, "library", 4)
     assert 'fp_text user "In1.Cu"' in out and '(layer "B.SilkS")' in out
     assert 'fp_text user "F.Cu"' in out and '(layer "B.Fab")' in out
+
+
+# Footprint text boxes as pcbnew 10.0 writes them, from the same kicad-tools
+# fixture (MIT): J1's box on the front and on J2, flipped; and U1's angled boxes,
+# whose angles on U3 (U1 flipped) are 90 and 150 (#289).
+BOX_FRONT = ('\n\t\t(fp_text_box "ORD"\n\t\t\t(start -4 -2.5)\n\t\t\t(end 4 2.5)\n\t\t\t(margins 1.0025 1.0025 1.0025 1.0025)'
+             '\n\t\t\t(layer "F.SilkS")\n\t\t\t(effects\n\t\t\t\t(font\n\t\t\t\t\t(size 1.27 1.27)\n\t\t\t\t)\n\t\t\t\t(justify left)'
+             '\n\t\t\t)\n\t\t\t(border yes)\n\t\t)')
+BOX_BACK = ('\n\t\t(fp_text_box "ORD"\n\t\t\t(start -4 2.5)\n\t\t\t(end 4 -2.5)\n\t\t\t(margins 1.0025 1.0025 1.0025 1.0025)'
+            '\n\t\t\t(angle 180)\n\t\t\t(layer "B.SilkS")\n\t\t\t(effects\n\t\t\t\t(font\n\t\t\t\t\t(size 1.27 1.27)\n\t\t\t\t)'
+            '\n\t\t\t\t(justify left mirror)\n\t\t\t)\n\t\t\t(border yes)\n\t\t)')
+
+
+def test_a_text_box_is_turned_over_as_pcbnew_flips_it():
+    assert BOX_BACK in flip(_unturned_with(BOX_FRONT), 2)
+
+
+@pytest.mark.parametrize("front,back", [("90", "90"), ("30", "150"), ("150", "30"), ("-180", None)])
+def test_a_text_boxs_angle_becomes_180_less_it(front, back):
+    box = BOX_FRONT.replace("\n\t\t\t(layer", f"\n\t\t\t(angle {front})\n\t\t\t(layer")
+    out = flip(_unturned_with(box), 2)
+    if back is None:                            # pcbnew writes -180 as well as 180 (U3): either flips to 0
+        assert re.search(r'\(margins [^)]*\)\s*\(layer "B\.SilkS"\)', out)
+    else:
+        assert re.search(rf'\(fp_text_box "ORD"[^"]*\(angle {back}\)\s*\(layer "B\.SilkS"\)', out)
+
+
+def test_a_text_box_at_180_flips_to_no_angle():
+    out = flip(_unturned_with(BOX_BACK.replace('"B.SilkS"', '"F.SilkS"').replace(" mirror", "")), 2)
+    assert re.search(r'\(fp_text_box "ORD"\s*\(start -4 -2\.5\)\s*\(end 4 2\.5\)\s*\(margins [^)]*\)\s*\(layer "B\.SilkS"\)', out)
+
+
+def test_a_library_text_box_is_turned_over_on_a_back_footprint():
+    from boardwright import update
+
+    mod = '(footprint "Lib:Box"' + BOX_FRONT.replace("\n\t\t", "\n\t") + "\n)"
+    fp = '\n\t(footprint "Lib:Old"\n\t\t(layer "B.Cu")\n\t\t(at 10 10)\n\t)'
+    out = update.swap(fp, "Lib:Box", mod, "library", 2)
+    assert re.search(r'\(margins [^)]*\)\s*\(angle 180\)\s*\(layer "B\.SilkS"\)', out)
+    front = update.swap(fp.replace('"B.Cu"', '"F.Cu"'), "Lib:Box", mod, "library", 2)
+    assert "(angle" not in front
+
+
+@pytest.mark.parametrize("text", ["TURN (angle 45)", "see (layer note)", r'say \"(angle 45)\" twice'])
+def test_a_text_boxs_own_words_are_not_read_as_its_angle(text):
+    """KiCad leaves parentheses in a box's text unescaped: the angle is the box's own token, after its text."""
+    from boardwright import update
+
+    box = BOX_FRONT.replace('"ORD"', f'"{text}"')
+    assert f'(fp_text_box "{text}"' in flip(_unturned_with(box), 2)
+    assert re.search(r'\(margins [^)]*\)\s*\(angle 180\)\s*\(layer "B\.SilkS"\)', flip(_unturned_with(box), 2))
+    mod = '(footprint "Lib:Box"' + box.replace("\n\t\t", "\n\t") + "\n)"
+    out = update.swap('\n\t(footprint "Lib:Old"\n\t\t(layer "B.Cu")\n\t\t(at 10 10)\n\t)', "Lib:Box", mod, "library", 2)
+    assert f'(fp_text_box "{text}"' in out and re.search(r'\(margins [^)]*\)\s*\(angle 180\)', out)
+
+
+def test_a_locked_text_box_is_turned_over():
+    """KiCad 7 wrote a locked box as (fp_text_box locked "..."): its angle flips all the same."""
+    box = BOX_FRONT.replace('(fp_text_box "ORD"', '(fp_text_box locked "TURN (angle 45)"')
+    out = flip(_unturned_with(box), 2)
+    assert '(fp_text_box locked "TURN (angle 45)"' in out
+    assert re.search(r'\(margins [^)]*\)\s*\(angle 180\)\s*\(layer "B\.SilkS"\)', out)

@@ -15,6 +15,10 @@ the command line).
   redrew a back-side part, and the library pad check read a back-side pad's
   inner layers unflipped. A library text that reads as a layer name
   ("F.Cu") keeps its words when redrawn on the back.
+- A footprint text box turned onto the back has its angle a turned to
+  180 − a, as KiCad flips it (#289). It kept its angle when `place` put a
+  part on the back or `existing update --body library` redrew a back-side
+  part, so a box with no angle read upside down against KiCad's own flip.
 
 ## [0.18.2] - 2026-12-06
 
