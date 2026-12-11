@@ -22,9 +22,9 @@ def test_a_property_with_no_place_is_carried_over_unchanged():
     fp = _front_footprint()
     i = fp.index("\n\t\t(pad ")
     with_bare = fp[:i] + BARE + fp[i:]
-    out = flip(with_bare)
+    out = flip(with_bare, 2)
     assert BARE in out
-    assert out.replace(BARE, "", 1) == flip(fp)
+    assert out.replace(BARE, "", 1) == flip(fp, 2)
 
 
 def test_a_placed_property_with_no_effects_is_moved_and_mirrored():
@@ -33,9 +33,79 @@ def test_a_placed_property_with_no_effects_is_moved_and_mirrored():
     mirrored, as KiCad mirrors every back-side text, shown or hidden."""
     fp = _front_footprint()
     i = fp.index("\n\t\t(pad ")
-    out = flip(fp[:i] + '\n\t\t(property "Note" "x" (at 1 2 30) (layer "F.Fab") (hide yes))' + fp[i:])
+    out = flip(fp[:i] + '\n\t\t(property "Note" "x" (at 1 2 30) (layer "F.Fab") (hide yes))' + fp[i:], 2)
     r = float(re.search(r"\n\t\t\(at [-\d.]+ [-\d.]+(?: ([-\d.]+))?\)", fp).group(1) or 0)
     angle = copper.num(round((180 + 2 * r - 30) % 360, 6) % 360)
     assert angle != "30"
     assert (f'\n\t\t(property "Note" "x" (at 1 -2 {angle}) (layer "B.Fab") (hide yes) (effects (justify mirror)))'
             in out), out
+
+
+# A footprint text on inner copper, front and back, as pcbnew 10.0 writes it in
+# kicad-tools' tests/fixtures/footprint_promote/pcbnew_text_boxes_and_inner_flip.kicad_pcb
+# (Copyright (c) 2AMLogic, MIT licence): the footprint "Acme:InnerPair" on a
+# four-layer board, unturned, on the front and flipped onto the back (#287).
+INNER_FRONT = '\n\t\t(fp_text user "INNER"\n\t\t\t(at 0 5 0)\n\t\t\t(layer "In1.Cu")\n\t\t\t(effects\n\t\t\t\t(font\n\t\t\t\t\t(size 1.27 1.27)\n\t\t\t\t)\n\t\t\t)\n\t\t)'
+INNER_BACK = '\n\t\t(fp_text user "INNER"\n\t\t\t(at 0 -5 180)\n\t\t\t(layer "In2.Cu")\n\t\t\t(effects\n\t\t\t\t(font\n\t\t\t\t\t(size 1.27 1.27)\n\t\t\t\t)\n\t\t\t\t(justify mirror)\n\t\t\t)\n\t\t)'
+
+
+def _unturned_with(item: str) -> str:
+    fp = re.sub(r"(\n\t\t\(at [-\d.]+ [-\d.]+)(?: [-\d.]+)?\)", r"\1)", _front_footprint(), count=1)
+    i = fp.index("\n\t\t(pad ")
+    return fp[:i] + item + fp[i:]
+
+
+def test_inner_copper_mirrors_through_the_stack_as_pcbnew_flips_it():
+    assert INNER_BACK in flip(_unturned_with(INNER_FRONT), 4)
+
+
+def test_inner_layers_on_six_layers_and_two():
+    from boardwright.update import _flip_layers
+
+    six = '"In1.Cu" "In2.Cu" "In3.Cu" "In4.Cu" "F.Cu" "B.SilkS"'
+    assert _flip_layers(six, 6) == '"In4.Cu" "In3.Cu" "In2.Cu" "In1.Cu" "B.Cu" "F.SilkS"'
+    assert _flip_layers('"F.Cu" "*.Cu" "*.Mask"', 2) == '"B.Cu" "*.Cu" "*.Mask"'
+
+
+def test_a_back_footprints_inner_pad_layers_match_its_library():
+    """The library pad check reads a back-side pad's inner layers as KiCad
+    flipped them: In2.Cu on the back of a four-layer board is In1.Cu in the library."""
+    from boardwright import update
+
+    pad = ('\n\t(pad "1" smd rect\n\t\t(at 0 1)\n\t\t(size 1 1)\n\t\t(layers {})\n\t)')
+    mod = '(footprint "Lib:Inner"' + pad.format('"F.Cu" "In1.Cu"') + "\n)"
+    fp = ('\n\t(footprint "Lib:Inner"\n\t\t(layer "B.Cu")\n\t\t(at 10 10)'
+          + pad.format('"B.Cu" "In2.Cu"').replace("\n\t", "\n\t\t").replace("(at 0 1)", "(at 0 -1)") + "\n\t)")
+    assert update.pad_differences(fp, mod, 4) == []
+    assert update.pad_differences(fp, mod, 2) == ["pad 1 layers: \"F.Cu\" \"In2.Cu\" on the board, \"F.Cu\" \"In1.Cu\" in the library"]
+
+
+def test_a_library_drawing_on_inner_copper_lands_mirrored_on_a_back_footprint():
+    from boardwright import update
+
+    mod = '(footprint "Lib:Inner"' + INNER_FRONT.replace("\n\t\t", "\n\t") + "\n)"
+    fp = '\n\t(footprint "Lib:Old"\n\t\t(layer "B.Cu")\n\t\t(at 10 10)\n\t)'
+    assert '(layer "In2.Cu")' in update.swap(fp, "Lib:Inner", mod, "library", 4)
+
+
+def test_place_flips_with_the_boards_own_layer_count(tmp_path):
+    """`place` counts the board's copper layers: on four, a back part's In1.Cu text lands on In2.Cu."""
+    from boardwright import board
+    from boardwright.update import _footprints, _prop
+
+    t = (BOARDS / "ldo_breakout" / "ldo_breakout.kicad_pcb").read_text(encoding="utf-8")
+    s, e = copper.blocks(t, ("layers",))[0]
+    t = t[:s] + re.sub(r'\n\t\t\(2 "B\.Cu"', '\n\t\t(4 "In1.Cu" signal)\n\t\t(6 "In2.Cu" signal)\n\t\t(2 "B.Cu"', t[s:e], count=1) + t[e:]
+    spans = {_prop(t[a:b], "Reference"): (a, b) for a, b in _footprints(t)}
+    ref = next(r for r, (a, b) in spans.items() if '\n\t\t(layer "F.Cu")' in t[a:b] and "(pad " in t[a:b])
+    a, b = spans[ref]
+    fp = t[a:b]
+    i = fp.index("\n\t\t(pad ")
+    t = t[:a] + fp[:i] + INNER_FRONT + fp[i:] + t[b:]
+    pcb = tmp_path / "four.kicad_pcb"
+    pcb.write_text(t, encoding="utf-8")
+    places = {r: (10, 10, 0, "B") if r == ref else (20, 20, 0) for r in spans}
+    board.place(pcb, places)
+    out = pcb.read_text(encoding="utf-8")
+    placed = next(out[a:b] for a, b in _footprints(out) if _prop(out[a:b], "Reference") == ref)
+    assert '(layer "In2.Cu")' in placed and '(layer "In1.Cu")' not in placed

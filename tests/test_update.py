@@ -349,7 +349,7 @@ def test_the_library_drawing_replaces_the_boards(ldo, tmp_path, capsys):
     assert pads(after) == pads(before)                                              # pads, nets and uuids as they were
     for line in ("\n\t\t(at ", '\n\t\t(property "Reference"', '\n\t\t(property "Value"', "\n\t\t(uuid "):
         assert re.search(re.escape(line) + "[^\n]*", after).group(0) == re.search(re.escape(line) + "[^\n]*", before).group(0)
-    assert update.pad_differences(after, lib.read_text()) == []
+    assert update.pad_differences(after, lib.read_text(), 2) == []
     assert after.count("(") == after.count(")")
 
 
@@ -384,9 +384,9 @@ def test_the_pad_check_reads_a_turned_part_on_the_back_as_kicad_placed_it():
     if lib is None:
         pytest.skip("KiCad's stock footprints not installed")
     mod = (lib / "C_0805_2012Metric.kicad_mod").read_text()
-    assert update.pad_differences(fp, mod) == []
+    assert update.pad_differences(fp, mod, update.copper_count(t)) == []
     moved = re.sub(r'(\(pad "2" smd roundrect\s*\(at [-\d.]+) ([-\d.]+)', r"\1 0.1", fp, count=1)
-    assert update.pad_differences(moved, mod) == ["pad 2 y: -0.1 on the board, 0 in the library"]
+    assert update.pad_differences(moved, mod, update.copper_count(t)) == ["pad 2 y: -0.1 on the board, 0 in the library"]
 
 
 def test_coordinates_keep_kicads_precision():
@@ -403,7 +403,7 @@ def test_coordinates_keep_kicads_precision():
     assert "(xy 127.69 154.1375) (xy 133.69 154.1375) (xy 133.69 160.1375)" in fp
     # turned half way round and rebuilt from the library: the zone lands to the nanometre
     turned = fp.replace("\n\t\t(at 130.69 157.1375)", "\n\t\t(at 130.69 157.1375 180)")
-    rebuilt = update.swap(turned, "Lib:Thing", MOD, "library")
+    rebuilt = update.swap(turned, "Lib:Thing", MOD, "library", 2)
     assert "(xy 133.69 160.1375) (xy 127.69 160.1375) (xy 127.69 154.1375)" in rebuilt
 
 

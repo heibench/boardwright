@@ -125,7 +125,7 @@ def place(pcb_path: Path, placements: dict[str, tuple]) -> None:
     ref -> (x, y, rot) or (x, y, rot, 'B') for the back. Each footprint's own
     block is edited (turned over, moved); the rest of the file stays as it was."""
     from .existing import move_footprint
-    from .update import _footprints, _prop
+    from .update import _footprints, _prop, copper_count
 
     t = t0 = pcb_path.read_text(encoding="utf-8")
     spans = {_prop(t[s:e], "Reference"): (s, e) for s, e in _footprints(t)}
@@ -135,12 +135,12 @@ def place(pcb_path: Path, placements: dict[str, tuple]) -> None:
     unknown = set(placements) - set(spans)
     if unknown:
         raise ValueError(f"no footprint {', '.join(sorted(unknown))}")
-    origin = copper.origin(pcb_path)
+    origin, layers = copper.origin(pcb_path), copper_count(t)
     for ref, (s, e) in sorted(spans.items(), key=lambda kv: kv[1], reverse=True):
         x, y, rot = placements[ref][:3]
         fp = t[s:e]
         if len(placements[ref]) > 3 and placements[ref][3] == "B":
-            fp = flip(fp)
+            fp = flip(fp, layers)
         fp = move_footprint(fp, ref, x, y, rot, origin)
         t = t[:s] + fp + t[e:]
     _write(pcb_path, t0, t)
@@ -171,14 +171,15 @@ def _mirror_text(item: str) -> str:
     return item[:es] + eff + item[ee:]
 
 
-def flip(fp: str) -> str:
+def flip(fp: str, layers: int) -> str:
     """A front footprint block of a board fresh from `create` turned over onto
     the back, in place, as KiCad's Flip stores it (kicad-tools 0.29 checked its
     own version of these rules against pcbnew 10.0.6): F.*/B.* layers swapped;
     the footprint-local geometry mirrored in y, including its zones, which KiCad
     keeps board-absolute: `create` puts the footprint at (0, 0), where the two
     frames are the same; a pad's absolute angle a becomes 2r - a and a text's
-    180 + 2r - a (r the footprint's angle), and texts are mirrored."""
+    180 + 2r - a (r the footprint's angle), and texts are mirrored. `layers` is
+    the board's number of copper layers, through which inner copper mirrors."""
     from .update import _flip_layers
 
     at = re.search(r"\n\t\t\(at ([-\d.]+) ([-\d.]+)(?: ([-\d.]+))?\)", fp)
@@ -192,7 +193,7 @@ def flip(fp: str) -> str:
             continue
         item = fp[s:e]
         kind = re.match(r"\s*\((\S+)", item).group(1)
-        item = re.sub(r"\((layers?) ([^()]*)\)", lambda m: f"({m.group(1)} {_flip_layers(m.group(2))})", item)
+        item = re.sub(r"\((layers?) ([^()]*)\)", lambda m: f"({m.group(1)} {_flip_layers(m.group(2), layers)})", item)
         if kind in ("pad", "property", "fp_text"):
             a = re.search(r"\(at ([-\d.]+) ([-\d.]+)(?: ([-\d.]+))?\)", item)
             if a is None:                       # a property KiCad keeps with no place, such as ki_fp_filters
