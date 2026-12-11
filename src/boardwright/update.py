@@ -223,6 +223,17 @@ def _flip_layers(s: str, copper: int) -> str:
                   lambda m: f'"In{copper - 1 - int(m.group(1))}.Cu"' if 0 < int(m.group(1)) < copper - 1 else m.group(0), s)
 
 
+def _flip_box_angle(item: str) -> str:
+    """A footprint text box turned over: KiCad keeps its angle relative to the
+    footprint, and a flip makes angle a 180 - a, the token left out at 0 (#289)."""
+    m = re.search(r"\s*\(angle ([-\d.]+)\)", item)
+    a = round(180 - (float(m.group(1)) if m else 0), 6) % 360
+    if m:
+        return item[:m.start()] + (f"{m.group(0)[:m.group(0).index('(')]}(angle {mm_(a)})" if a else "") + item[m.end():]
+    layer = re.search(r"(\s*)\(layer ", item)
+    return item[:layer.start()] + f"{layer.group(1)}(angle {mm_(a)})" + item[layer.start():]
+
+
 def _num(v: str) -> str:
     return mm_(round(float(v), 4))
 
@@ -323,6 +334,8 @@ def _placed(item: str, back: bool, x0: float, y0: float, rot: float, copper: int
             en = re.search(r"\(end ([-\d.]+ [-\d.]+)\)", item)
             item = (item[:st.start()] + f"(start {en.group(1)})" + item[st.end():en.start()] + f"(end {st.group(1)})" + item[en.end():]
                     if st.start() < en.start() else item)
+        if kind == "fp_text_box":
+            item = _flip_box_angle(item)
         if kind in ("fp_text", "fp_text_box"):
             if "(justify" in item:
                 item = re.sub(r"\(justify ([^)]*)\)", lambda m: f"(justify {m.group(1)} mirror)", item, count=1)

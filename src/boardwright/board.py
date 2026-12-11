@@ -181,7 +181,7 @@ def flip(fp: str, layers: int) -> str:
     frames are the same; a pad's absolute angle a becomes 2r - a and a text's
     180 + 2r - a (r the footprint's angle), and texts are mirrored. `layers` is
     the board's number of copper layers, through which inner copper mirrors."""
-    from .update import _flip_layers
+    from .update import _flip_box_angle, _flip_layers
 
     at = re.search(r"\n\t\t\(at ([-\d.]+) ([-\d.]+)(?: ([-\d.]+))?\)", fp)
     r = float(at.group(3) or 0)
@@ -215,7 +215,7 @@ def flip(fp: str, layers: int) -> str:
         else:
             item = re.sub(r"\((start|end|mid|center|xy) ([-\d.]+) ([-\d.]+)", neg, item)
             if kind == "fp_text_box":
-                item = _mirror_text(item)
+                item = _mirror_text(_flip_box_angle(item))
         out.append(fp[last:s] + item)
         last = e
     fp = "".join(out) + fp[last:]
