@@ -89,6 +89,18 @@ def test_a_library_drawing_on_inner_copper_lands_mirrored_on_a_back_footprint():
     assert '(layer "In2.Cu")' in update.swap(fp, "Lib:Inner", mod, "library", 4)
 
 
+def test_a_library_zone_lands_on_the_mirrored_layers_of_a_back_footprint():
+    """A zone's (layers ...) clause is turned over too: F.Cu and In1.Cu are B.Cu and In4.Cu on six layers."""
+    from boardwright import update
+
+    zone = ('\n\t(zone\n\t\t(net 0)\n\t\t(net_name "")\n\t\t(layers "F.Cu" "In1.Cu")\n\t\t(hatch edge 0.5)\n'
+            '\t\t(keepout\n\t\t\t(tracks not_allowed)\n\t\t)\n\t\t(polygon\n\t\t\t(pts\n'
+            '\t\t\t\t(xy -1 -1) (xy 1 -1) (xy 1 1) (xy -1 1)\n\t\t\t)\n\t\t)\n\t)')
+    fp = '\n\t(footprint "Lib:Old"\n\t\t(layer "B.Cu")\n\t\t(at 10 10)\n\t)'
+    out = update.swap(fp, "Lib:Zone", '(footprint "Lib:Zone"' + zone + "\n)", "library", 6)
+    assert '(layers "B.Cu" "In4.Cu")' in out
+
+
 def _with_inner_layers(t: str, n: int) -> str:
     """Board text `t` (two copper layers) with n - 2 inner ones, numbered as KiCad 10 numbers them."""
     s, e = copper.blocks(t, ("layers",))[0]
@@ -126,6 +138,9 @@ def test_a_layer_name_in_a_librarys_text_is_left_as_written():
 
     mod = '(footprint "Lib:Words"' + INNER_FRONT.replace("\n\t\t", "\n\t").replace(
         'user "INNER"', 'user "In1.Cu"').replace('(layer "In1.Cu")', '(layer "F.SilkS")') + "\n)"
+    mod = mod.replace("\n)", INNER_FRONT.replace("\n\t\t", "\n\t").replace(
+        'user "INNER"', 'user "F.Cu"').replace('(layer "In1.Cu")', '(layer "F.Fab")') + "\n)")
     fp = '\n\t(footprint "Lib:Old"\n\t\t(layer "B.Cu")\n\t\t(at 10 10)\n\t)'
     out = update.swap(fp, "Lib:Words", mod, "library", 4)
     assert 'fp_text user "In1.Cu"' in out and '(layer "B.SilkS")' in out
+    assert 'fp_text user "F.Cu"' in out and '(layer "B.Fab")' in out
