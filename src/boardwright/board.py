@@ -125,7 +125,8 @@ def place(pcb_path: Path, placements: dict[str, tuple]) -> None:
     ref -> (x, y, rot) or (x, y, rot, 'B') for the back. Each footprint's own
     block is edited (turned over, moved); the rest of the file stays as it was."""
     from .existing import move_footprint
-    from .update import _footprints, _prop, copper_count
+    from .ses import copper_layers
+    from .update import _footprints, _prop
 
     t = t0 = pcb_path.read_text(encoding="utf-8")
     spans = {_prop(t[s:e], "Reference"): (s, e) for s, e in _footprints(t)}
@@ -135,7 +136,7 @@ def place(pcb_path: Path, placements: dict[str, tuple]) -> None:
     unknown = set(placements) - set(spans)
     if unknown:
         raise ValueError(f"no footprint {', '.join(sorted(unknown))}")
-    origin, layers = copper.origin(pcb_path), copper_count(t)
+    origin, layers = copper.origin(pcb_path), len(copper_layers(t))
     for ref, (s, e) in sorted(spans.items(), key=lambda kv: kv[1], reverse=True):
         x, y, rot = placements[ref][:3]
         fp = t[s:e]

@@ -45,6 +45,7 @@ from .board import _write
 from .copper import blocks
 from .copper import num as mm_
 from .errors import EnvironmentFault, Usage
+from .ses import copper_layers
 
 _esc = sch._esc
 
@@ -222,17 +223,11 @@ def _flip_layers(s: str, copper: int) -> str:
                   lambda m: f'"In{copper - 1 - int(m.group(1))}.Cu"' if 0 < int(m.group(1)) < copper - 1 else m.group(0), s)
 
 
-def copper_count(t: str) -> int:
-    """How many copper layers board text `t` has."""
-    s, e = blocks(t, ("layers",))[0]
-    return len(re.findall(r'\(\d+ "[^"]*\.Cu"', t[s:e]))
-
-
 def _num(v: str) -> str:
     return mm_(round(float(v), 4))
 
 
-def _pad_shapes(fp: str, back: bool, rot: float, copper: int = 2) -> dict[str, list[tuple]]:
+def _pad_shapes(fp: str, back: bool, rot: float, copper: int) -> dict[str, list[tuple]]:
     """Each pad of a footprint as its library defines it: number -> [(type,
     shape, x, y, angle, size, drill, layers, primitives)]. A board footprint
     (rot is its angle) keeps its pads at their library position, in its own
@@ -273,7 +268,7 @@ def pad_differences(fp: str, mod: str, copper: int) -> list[str]:
     copper layers."""
     at = re.search(r"\n\t\t\(at ([-\d.]+) ([-\d.]+)(?: ([-\d.]+))?\)", fp)
     back = re.search(r'\n\t\t\(layer "B\.Cu"\)', fp) is not None
-    have, want = _pad_shapes(fp, back, float(at.group(3) or 0), copper), _pad_shapes(mod, False, 0)
+    have, want = _pad_shapes(fp, back, float(at.group(3) or 0), copper), _pad_shapes(mod, False, 0, 2)
     out = []
     for num in sorted(set(have) | set(want)):
         if num not in want:
@@ -320,7 +315,7 @@ def _placed(item: str, back: bool, x0: float, y0: float, rot: float, copper: int
     if kind == "model":
         return item
     if back:
-        item = _flip_layers(item, copper)
+        item = re.sub(r"\((layers?) ([^()]*)\)", lambda m: f"({m.group(1)} {_flip_layers(m.group(2), copper)})", item)
         item = re.sub(r"\((start|end|mid|center|xy|at) ([-\d.]+) ([-\d.]+)",
                       lambda m: f"({m.group(1)} {m.group(2)} {mm_(-float(m.group(3)))}", item)
         if kind == "fp_arc":
@@ -458,7 +453,7 @@ def update(d: Path, pcb: Path, netlist: str | None = None, body: str = "keep") -
     if re.search(r'\n\t\(net 0 ""\)', t):
         raise SystemExit(f"{pcb.name} numbers its nets (saved by KiCad 9 or older); open and save it in KiCad 10 first")
     comps, pins = read_netlist(_netlist(d, pcb, netlist))
-    fps = _footprints(t)
+    fps, layers = _footprints(t), len(copper_layers(t))
     by_path, unlinked = {}, {}                          # footprints by symbol path; those with none, by reference
     for s, e in fps:
         m = re.search(r'\n\t\t\(path "([^"]*)"\)', t[s:e])
@@ -495,12 +490,12 @@ def update(d: Path, pcb: Path, netlist: str | None = None, body: str = "keep") -
                                 f"which is not found ({why})")
                 continue
             text = mod.read_text(encoding="utf-8")
-            diff = pad_differences(fp, text, copper_count(t))
+            diff = pad_differences(fp, text, layers)
             if diff:
                 blockers.append(f"{c['ref']}: footprint is {lib_id} on the board, {c['footprint']} in the schematic, "
                                 f"and their pads differ ({'; '.join(diff[:3])}{'; ...' if len(diff) > 3 else ''}); swap it in KiCad")
                 continue
-            new = swap(fp, c["footprint"], text, body, copper_count(t))
+            new = swap(fp, c["footprint"], text, body, layers)
             notes.append(f"{c['ref']}: footprint {lib_id} -> {c['footprint']} (pads match; "
                          f"{'drawing kept' if body == 'keep' else 'drawing from the library'})")
         if span not in by_path.values():                 # matched by reference: link it, as KiCad's re-link does

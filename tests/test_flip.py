@@ -4,6 +4,7 @@ footprint properties with no place or text effects, such as
 
 import re
 
+import pytest
 from conftest import BOARDS
 
 from boardwright import copper
@@ -88,24 +89,43 @@ def test_a_library_drawing_on_inner_copper_lands_mirrored_on_a_back_footprint():
     assert '(layer "In2.Cu")' in update.swap(fp, "Lib:Inner", mod, "library", 4)
 
 
-def test_place_flips_with_the_boards_own_layer_count(tmp_path):
-    """`place` counts the board's copper layers: on four, a back part's In1.Cu text lands on In2.Cu."""
+def _with_inner_layers(t: str, n: int) -> str:
+    """Board text `t` (two copper layers) with n - 2 inner ones, numbered as KiCad 10 numbers them."""
+    s, e = copper.blocks(t, ("layers",))[0]
+    inner = "".join(f'\n\t\t({2 + 2 * k} "In{k}.Cu" signal)' for k in range(1, n - 1))
+    return t[:s] + re.sub(r'\n\t\t\(2 "B\.Cu"', inner + '\n\t\t(2 "B.Cu"', t[s:e], count=1) + t[e:]
+
+
+@pytest.mark.parametrize("layers,back", [(4, "In2.Cu"), (6, "In4.Cu")])
+def test_place_flips_with_the_boards_own_layer_count(tmp_path, layers, back):
+    """`place` counts the board's copper layers: a back part's In1.Cu text
+    lands on In2.Cu on four layers and on In4.Cu on six."""
     from boardwright import board
+    from boardwright.ses import copper_layers
     from boardwright.update import _footprints, _prop
 
-    t = (BOARDS / "ldo_breakout" / "ldo_breakout.kicad_pcb").read_text(encoding="utf-8")
-    s, e = copper.blocks(t, ("layers",))[0]
-    t = t[:s] + re.sub(r'\n\t\t\(2 "B\.Cu"', '\n\t\t(4 "In1.Cu" signal)\n\t\t(6 "In2.Cu" signal)\n\t\t(2 "B.Cu"', t[s:e], count=1) + t[e:]
+    t = _with_inner_layers((BOARDS / "ldo_breakout" / "ldo_breakout.kicad_pcb").read_text(encoding="utf-8"), layers)
+    assert len(copper_layers(t)) == layers
     spans = {_prop(t[a:b], "Reference"): (a, b) for a, b in _footprints(t)}
     ref = next(r for r, (a, b) in spans.items() if '\n\t\t(layer "F.Cu")' in t[a:b] and "(pad " in t[a:b])
     a, b = spans[ref]
     fp = t[a:b]
     i = fp.index("\n\t\t(pad ")
     t = t[:a] + fp[:i] + INNER_FRONT + fp[i:] + t[b:]
-    pcb = tmp_path / "four.kicad_pcb"
+    pcb = tmp_path / "inner.kicad_pcb"
     pcb.write_text(t, encoding="utf-8")
-    places = {r: (10, 10, 0, "B") if r == ref else (20, 20, 0) for r in spans}
-    board.place(pcb, places)
+    board.place(pcb, {r: (10, 10, 0, "B") if r == ref else (20, 20, 0) for r in spans})
     out = pcb.read_text(encoding="utf-8")
     placed = next(out[a:b] for a, b in _footprints(out) if _prop(out[a:b], "Reference") == ref)
-    assert '(layer "In2.Cu")' in placed and '(layer "In1.Cu")' not in placed
+    assert f'(layer "{back}")' in placed and '(layer "In1.Cu")' not in placed
+
+
+def test_a_layer_name_in_a_librarys_text_is_left_as_written():
+    """Only layer clauses are turned over: a back part's text that reads "In1.Cu" or "F.Cu" keeps its words."""
+    from boardwright import update
+
+    mod = '(footprint "Lib:Words"' + INNER_FRONT.replace("\n\t\t", "\n\t").replace(
+        'user "INNER"', 'user "In1.Cu"').replace('(layer "In1.Cu")', '(layer "F.SilkS")') + "\n)"
+    fp = '\n\t(footprint "Lib:Old"\n\t\t(layer "B.Cu")\n\t\t(at 10 10)\n\t)'
+    out = update.swap(fp, "Lib:Words", mod, "library", 4)
+    assert 'fp_text user "In1.Cu"' in out and '(layer "B.SilkS")' in out
