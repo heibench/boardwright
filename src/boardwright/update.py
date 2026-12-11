@@ -226,7 +226,7 @@ def _flip_layers(s: str, copper: int) -> str:
 def _flip_box_angle(item: str) -> str:
     """A footprint text box turned over: KiCad keeps its angle relative to the
     footprint, and a flip makes angle a 180 - a, the token left out at 0 (#289)."""
-    head = re.match(r'\s*\(fp_text_box "(?:[^"\\]|\\.)*"', item)  # its own text may read "(angle 45)"
+    head = re.match(r'\s*\(fp_text_box (?:locked )?"(?:[^"\\]|\\.)*"', item)  # its own text may read "(angle 45)"
     k = head.end()
     m = re.compile(r"\s*\(angle ([-\d.]+)\)").search(item, k)
     a = round(180 - (float(m.group(1)) if m else 0), 6) % 360

@@ -187,7 +187,7 @@ def test_a_library_text_box_is_turned_over_on_a_back_footprint():
     assert "(angle" not in front
 
 
-@pytest.mark.parametrize("text", ["TURN (angle 45)", "see (layer note)"])
+@pytest.mark.parametrize("text", ["TURN (angle 45)", "see (layer note)", r'say \"(angle 45)\" twice'])
 def test_a_text_boxs_own_words_are_not_read_as_its_angle(text):
     """KiCad leaves parentheses in a box's text unescaped: the angle is the box's own token, after its text."""
     from boardwright import update
@@ -198,3 +198,11 @@ def test_a_text_boxs_own_words_are_not_read_as_its_angle(text):
     mod = '(footprint "Lib:Box"' + box.replace("\n\t\t", "\n\t") + "\n)"
     out = update.swap('\n\t(footprint "Lib:Old"\n\t\t(layer "B.Cu")\n\t\t(at 10 10)\n\t)', "Lib:Box", mod, "library", 2)
     assert f'(fp_text_box "{text}"' in out and re.search(r'\(margins [^)]*\)\s*\(angle 180\)', out)
+
+
+def test_a_locked_text_box_is_turned_over():
+    """KiCad 7 wrote a locked box as (fp_text_box locked "..."): its angle flips all the same."""
+    box = BOX_FRONT.replace('(fp_text_box "ORD"', '(fp_text_box locked "TURN (angle 45)"')
+    out = flip(_unturned_with(box), 2)
+    assert '(fp_text_box locked "TURN (angle 45)"' in out
+    assert re.search(r'\(margins [^)]*\)\s*\(angle 180\)\s*\(layer "B\.SilkS"\)', out)
