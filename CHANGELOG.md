@@ -13,6 +13,8 @@ the command line).
   than the project's hole-to-hole minimum, naming each as a `CLASH` (#307). It
   wrote them and exited 0: a GND track across an LQFP-48's pads was 6 shorts
   in KiCad's DRC. `--force` applies them anyway.
+- The agent skill says how to edit a KiCad file directly when boardwright has
+  no command for a change, and how to check it. It said to ask a person.
 
 ### Fixed
 - `existing apply` writes the whole spec or nothing. A route that failed left
