@@ -28,6 +28,7 @@ from shapely import affinity
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
+from .errors import Usage
 from .model import Board, Pad
 
 
@@ -326,6 +327,12 @@ def expand(m, board: Board, ignore=frozenset(), project=None) -> tuple[list, lis
     spec_defaults = getattr(m, "ROUTE_DEFAULTS", {})
     per_net = []
     for r in routes:                                  # each route takes its own net's class from the project
+        try:
+            na, nb = board.pad(r[0]).net, board.pad(r[1]).net
+        except KeyError as e:
+            raise Usage(f"ROUTES {r[0]} -> {r[1]}: no pad {e.args[0]} on the board") from e
+        if na != nb:
+            raise Usage(f"ROUTES {r[0]} -> {r[1]}: {r[0]} is on {na or 'no net'} and {r[1]} on {nb or 'no net'}")
         o = defaults_for(board, project, board.pad(r[0]).net)
         o.update(spec_defaults)
         o.update(r[2] if len(r) > 2 else {})

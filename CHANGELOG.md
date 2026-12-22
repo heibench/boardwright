@@ -7,6 +7,14 @@ the command line).
 
 ## [Unreleased]
 
+### Fixed
+- `existing apply` writes the whole spec or nothing. A route that failed left
+  the nets in `RIPUP` without their tracks, and a refused `MOVE` left the
+  footprints in `REMOVE` gone, both after saying nothing was written. A board
+  saved by something else while `apply` ran was overwritten; it is refused.
+- A `ROUTES` entry whose pads are on two nets, or not on the board, is a usage
+  error (exit 64), not an internal one.
+
 ## [0.18.3] - 2026-12-11
 
 ### Fixed

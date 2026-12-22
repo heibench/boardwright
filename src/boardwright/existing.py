@@ -34,8 +34,10 @@ import fnmatch
 import json
 import math
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import types
 from pathlib import Path
 
@@ -298,10 +300,8 @@ def stage(d: Path, snapshot: Path) -> int:
     pcb = find(d)
     st = out_dir(d) / "staged"
     if st.exists():
-        import shutil
         shutil.rmtree(st)
     st.mkdir()
-    import shutil
     for f in d.iterdir():
         if f.name in ("boardwright_out", ".git", ".history") or f.name.startswith("~") or f.name.endswith((".lck", ".kicad_prl")):
             continue
@@ -351,10 +351,31 @@ def remove_footprints(t: str, names: list[str], force: bool = False) -> tuple[st
 
 
 def apply(d: Path, force: bool = False) -> int:
+    """The whole spec, or nothing: every step edits a copy, and the board is
+    written once, at the end, if it is still the file that was read."""
     pcb, m = find(d), spec(d)
     env.warn_if_open_in_kicad(pcb)
     copper.check_vias(m)                            # malformed entries are usage errors first (#107)
     _spec_nets(m, Board(pcb))
+    original = pcb.read_text(encoding="utf-8")
+    with tempfile.TemporaryDirectory(prefix="boardwright-") as tmp:
+        work = Path(tmp) / pcb.name
+        env.write_atomic(work, original)
+        if pcb.with_suffix(".kicad_pro").exists():  # the net classes, read from beside the board
+            shutil.copyfile(pcb.with_suffix(".kicad_pro"), work.with_suffix(".kicad_pro"))
+        try:
+            if not _edit(work, m, d, force):
+                return 1
+        except BaseException:
+            print(f"{pcb.name} is as it was read; nothing written", file=sys.stderr)
+            raise
+        _write(pcb, original, work.read_text(encoding="utf-8"))
+    write_preview(pcb, out_dir(d) / "preview.png")
+    return 0
+
+
+def _edit(pcb: Path, m, d: Path, force: bool) -> bool:
+    """apply's steps, in order, on `pcb`, its working copy; False when one is refused."""
     rm = list(getattr(m, "REMOVE", []))
     if rm:
         original = pcb.read_text(encoding="utf-8")
@@ -363,17 +384,14 @@ def apply(d: Path, force: bool = False) -> int:
             print("REFUSED", r)
         if refused:
             print("nothing written: REMOVE takes a footprint with a pad on a net or a schematic symbol only with --force")
-            return 1
-        _write(pcb, original, t)        # refuses an unbalanced edit or a file changed since it was read
+            return False
+        _write(pcb, original, t)        # refuses an unbalanced edit
         for g in gone:
             print("removed", g)
     moves = getattr(m, "MOVE", {})
     rip = set(getattr(m, "RIPUP", []))
-    ripped = None
     if moves:
-        from .placement import Clearance
-        original = pcb.read_text(encoding="utf-8")
-        t, origin = original, Board(pcb).origin
+        t, origin = pcb.read_text(encoding="utf-8"), Board(pcb).origin
         for ref, mv in moves.items():
             t = move_footprint(t, ref, *mv[:3], origin)
             for key, at in (mv[3] if len(mv) > 3 else {}).items():
@@ -381,23 +399,23 @@ def apply(d: Path, force: bool = False) -> int:
                 if name is None:
                     raise Usage(f"MOVE {ref}: unknown field {key!r} (ref or value)")
                 t = place_field(t, ref, name, at, origin)
-        if rip:                                      # check the moves against the board as it will be (#135)
-            t, ripped = copper.ripup(t, rip)
         env.write_atomic(pcb, t)
+    ripped = 0
+    if rip:                                          # before the checks: they judge the board as it will be (#135)
+        t, ripped = copper.ripup(pcb.read_text(encoding="utf-8"), rip)
+        env.write_atomic(pcb, t)
+    if moves:
+        from .placement import Clearance
         clear = Clearance(Board(pcb))
         found = [c for ref in moves for c in clear.clashes(ref)]
         for c in found:
             print("CLASH", c)
         if found and not force:
-            env.write_atomic(pcb, original)
-            print(f"nothing written: a moved part touches other copper or courtyards. "
+            print("nothing written: a moved part touches other copper or courtyards. "
                   f"`boardwright existing {d} free REF [near REF.PAD]` lists clear spots; --force applies anyway")
-            return 1
+            return False
         print(f"moved {len(moves)} footprint(s)")
     if rip:
-        if ripped is None:
-            text, ripped = copper.ripup(pcb.read_text(encoding="utf-8"), rip)
-            env.write_atomic(pcb, text)
         print(f"ripped up {ripped} track/via item(s) on {sorted(rip)}")
     if getattr(m, "ROUTES", None):                   # pad-to-pad routes, worked out after the moves and rip-up
         from .route import expand
@@ -419,8 +437,7 @@ def apply(d: Path, force: bool = False) -> int:
         print("  the zone fill saved in the file was computed without this copper and still overlaps it; a DRC run "
               "with --refill-zones never sees that, and the file is committed with it. Refill the zones and save "
               "before committing (in KiCad, or `kicad-cli pcb drc --refill-zones --save-board`)")
-    write_preview(pcb, out_dir(d) / "preview.png")
-    return 0
+    return True
 
 
 def stale_fills(b0: Board, b1: Board) -> list[str]:
