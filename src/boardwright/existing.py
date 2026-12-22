@@ -429,13 +429,18 @@ def _edit(pcb: Path, m, d: Path, force: bool) -> bool:
         m.TRACKS = list(getattr(m, "TRACKS", [])) + rt
         m.VIAS = list(getattr(m, "VIAS", [])) + rv
         print(f"routed {len(m.ROUTES)} connection(s): {len(rt)} track run(s), {len(rv)} via(s)")
-    before = len(pcb.read_text(encoding="utf-8"))
+    text = pcb.read_text(encoding="utf-8")
+    before, added = len(text), len(text.rstrip()[:-1].rstrip())     # copper.append writes from here on
     b0 = Board(pcb)
     copper.apply(pcb, m, "pre")
     copper.apply(pcb, m, "post")
-    text, n = dedupe(pcb.read_text(encoding="utf-8"))
+    text, replaced = replace_under(pcb.read_text(encoding="utf-8"), added)
+    text, n = dedupe(text)
     env.write_atomic(pcb, text)
-    print(f"applied hand copper ({len(text) - before:+d} bytes; {n} exact duplicate(s) dropped, so apply is repeatable)")
+    for line in replaced:
+        print("REPLACED", line)
+    print(f"applied hand copper ({len(text) - before:+d} bytes; {len(replaced)} replaced, "
+          f"{n} exact duplicate(s) dropped, so apply is repeatable)")
     stale = stale_fills(b0, Board(pcb))
     for line in stale:
         print("STALE FILL", line)
@@ -510,7 +515,24 @@ def _item_key(blk: str):
         rule = tuple(re.findall(r"\(([a-z_]+) ([a-z_]+)\)", rules.group(1))) if rules else ()
         return ("zone", (net.group(1) or net.group(2) or "") if net else "", layers, pts, rule)
     nums = re.findall(r"\((?:start|end|at) ([-\d.]+) ([-\d.]+)", blk)
-    return (head[:3], frozenset((_r(a), _r(b)) for a, b in nums), layers)
+    net = re.search(r'\(net (?:(\d+)|"((?:[^"\\]|\\.)*)")', blk)
+    size = tuple(_r(v) for v in re.findall(r"\((?:width|size|drill) ([-\d.]+)", blk))
+    return (head[:3], frozenset((_r(a), _r(b)) for a, b in nums), layers, net.groups() if net else None, size)
+
+
+def replace_under(text: str, start: int) -> tuple[str, list[str]]:
+    """Take out each track or via that one added from `start` on lies exactly over in
+    another size, on the same net: the one asked for takes its place (#315). The
+    board's own items are not compared with each other."""
+    items = [(s0, e0, _item_key(text[s0:e0])) for s0, e0 in copper.blocks(text, ("segment", "via"))]
+    asked = {key[:-1]: key[-1] for s0, _e0, key in items if s0 >= start}
+    gone = [(s0, e0, key) for s0, e0, key in items if s0 < start and asked.get(key[:-1], key[-1]) != key[-1]]
+    said = []
+    for s0, e0, key in reversed(gone):
+        text = text[:s0] + text[e0:]
+        what = "track" if key[0] == "seg" else "via"
+        said.insert(0, f"{next(filter(None, key[3] or ()), 'no net')} {what}: {key[-1][0]:g} mm, now {asked[key[:-1]][0]:g} mm")
+    return text, said
 
 
 def dedupe(text: str) -> tuple[str, int]:
