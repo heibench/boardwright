@@ -280,7 +280,8 @@ def net_classes(board: Board, project=None):
     default = classes.get("Default", {})
     assign = ns.get("netclass_assignments") or {}
     patterns = ns.get("netclass_patterns") or []
-    edge = j.get("board", {}).get("design_settings", {}).get("rules", {}).get("min_copper_edge_clearance")
+    rules = j.get("board", {}).get("design_settings", {}).get("rules", {})
+    edge, holes = rules.get("min_copper_edge_clearance"), rules.get("min_hole_to_hole")
     def pick(c, key, fallback):
         v = c.get(key)
         return v if v is not None else default.get(key, fallback)
@@ -300,6 +301,8 @@ def net_classes(board: Board, project=None):
                "pair_width": pick(c, "diff_pair_width", None), "pair_gap": pick(c, "diff_pair_gap", None)}
         if edge is not None:
             out["edge"] = max(edge, 0.2)
+        if holes is not None:
+            out["hole_to_hole"] = holes
         return out
     return lookup
 

@@ -404,16 +404,22 @@ def _edit(pcb: Path, m, d: Path, force: bool) -> bool:
     if rip:                                          # before the checks: they judge the board as it will be (#135)
         t, ripped = copper.ripup(pcb.read_text(encoding="utf-8"), rip)
         env.write_atomic(pcb, t)
-    if moves:
+    tracks, vias = getattr(m, "TRACKS", None) or [], getattr(m, "VIAS", None) or []
+    if moves or tracks or vias:
         from .placement import Clearance
         clear = Clearance(Board(pcb))
-        found = [c for ref in moves for c in clear.clashes(ref)]
-        for c in found:
+        moved = [c for ref in moves for c in clear.clashes(ref)]
+        hand = clear.copper_clashes(tracks, vias)
+        for c in moved + hand:
             print("CLASH", c)
-        if found and not force:
-            print("nothing written: a moved part touches other copper or courtyards. "
-                  f"`boardwright existing {d} free REF [near REF.PAD]` lists clear spots; --force applies anyway")
+        if (moved or hand) and not force:
+            if moved:
+                print("nothing written: a moved part touches other copper or courtyards. "
+                      f"`boardwright existing {d} free REF [near REF.PAD]` lists clear spots; --force applies anyway")
+            else:
+                print("nothing written: TRACKS or VIAS come too near other copper or a hole; --force applies anyway")
             return False
+    if moves:
         print(f"moved {len(moves)} footprint(s)")
     if rip:
         print(f"ripped up {ripped} track/via item(s) on {sorted(rip)}")

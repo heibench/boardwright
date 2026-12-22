@@ -7,6 +7,13 @@ the command line).
 
 ## [Unreleased]
 
+### Changed
+- `existing apply` refuses `TRACKS` and `VIAS` that come nearer another net's
+  copper than the net classes allow, or a via whose hole is nearer another
+  than the project's hole-to-hole minimum, naming each as a `CLASH` (#307). It
+  wrote them and exited 0: a GND track across an LQFP-48's pads was 6 shorts
+  in KiCad's DRC. `--force` applies them anyway.
+
 ### Fixed
 - `existing apply` writes the whole spec or nothing. A route that failed left
   the nets in `RIPUP` without their tracks, and a refused `MOVE` left the

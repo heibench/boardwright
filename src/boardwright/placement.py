@@ -158,6 +158,7 @@ class Clearance:
         cls = net_classes(b, project)
         self.gap = lambda net: (cls(net) or {}).get("clearance", 0.2) if net else 0.2
         self.edge = (cls("") or {}).get("edge", 0.3)
+        self.hole_gap = (cls("") or {}).get("hole_to_hole", 0.25)      # KiCad's default
         cu = b.layers
         self.items = []                                      # (ref or None, net, copper layers, shape)
         for p in b.pads:
@@ -218,6 +219,51 @@ class Clearance:
                     if first:
                         return out
                     break
+        return out
+
+    def copper_clashes(self, tracks: list, vias: list) -> list[str]:
+        """What a spec's TRACKS and VIAS touch: the board's copper on other nets
+        and each other's, at the net classes' clearance, and for a via any round
+        hole nearer than the project's hole-to-hole minimum, its own net's too
+        (#307). A via already on the board is not a clash with itself."""
+        from shapely.geometry import LineString, Point
+        cu, out = set(self.b.layers), []
+        near = [(f"{ref}'s pad on {net or 'no net'}" if ref else f"{net or 'unnamed'} copper", net, ly, s)
+                for ref, net, ly, s in self.items]
+        holes = [(f"{p.ref}", p.net, p.x, p.y, p.drill) for p in self.b.pads if p.drill]
+        holes += [(f"a {v.net or 'unnamed'} via", v.net, v.x, v.y, v.drill) for v in self.b.vias]
+
+        def check(name, net, ly, s, among):
+            for what, onet, oly, os in among:
+                if onet == net or not (ly & oly):
+                    continue
+                gap = max(self.gap(net), self.gap(onet))
+                if s.distance(os) < gap - 1e-6:
+                    out.append(f"{name} is {s.distance(os):.2f} mm from {what} (needs {gap:g})")
+
+        hand = []
+        for t in vias:
+            net, x, y = t[:3]
+            size, drill = t[3:5] if len(t) > 4 else (0.6, 0.3)
+            name, s = f"{net} via at ({x:.2f}, {y:.2f})", Point(x, y).buffer(size / 2)
+            check(name, net, cu, s, [near[i] for i in self.tree.query(s.buffer(self.reach))] + hand)
+            for what, onet, hx, hy, d in holes:
+                apart = math.hypot(x - hx, y - hy)
+                if apart < 1e-3 and onet == net:
+                    continue
+                if apart - (drill + d) / 2 < self.hole_gap - 1e-6:
+                    out.append(f"{name} has its hole {max(0.0, apart - (drill + d) / 2):.2f} mm from {what}'s "
+                               f"(needs {self.hole_gap:g})")
+            hand.append((f"the {name}", net, cu, s))
+            holes.append((f"the {name}", net, x, y, drill))
+        for t in tracks:
+            net, pts = t[:2]
+            width, layer = t[2] if len(t) > 2 else 0.25, t[3] if len(t) > 3 else "F.Cu"
+            for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+                name = f"{net} track ({x1:.2f}, {y1:.2f})-({x2:.2f}, {y2:.2f}) on {layer}"
+                s = LineString([(x1, y1), (x2, y2)]).buffer(width / 2)
+                check(name, net, {layer}, s, [near[i] for i in self.tree.query(s.buffer(self.reach))] + hand)
+                hand.append((f"the {name}", net, {layer}, s))
         return out
 
     def free(self, ref: str, near: tuple[float, float] | None = None, step: float = 0.25, n: int = 8) -> list[tuple]:

@@ -87,6 +87,7 @@ class Pad:
     layers: list[str]
     shape: str = "rect"     # KiCad's pad shape: rect, circle, oval, roundrect, ...
     rratio: float = 0.0     # roundrect corner radius as a fraction of the shorter side
+    drill: float = 0.0      # a round hole's diameter; 0 for no hole or a slot
 
     @property
     def reach(self) -> float:
@@ -762,7 +763,7 @@ class Board:
                 out.append(Pad(fp.reference, p.number, p.net, round(x, 4), round(y, 4),
                                fp.layer, p.size[0], p.size[1], (p.rotation or 0),
                                p.type.startswith(("thru", "np_thru")), list(p.layers),
-                               p.shape or "rect", p.roundrect_rratio or 0.0))
+                               p.shape or "rect", p.roundrect_rratio or 0.0, p.drill))
         return out
 
     @cached_property
