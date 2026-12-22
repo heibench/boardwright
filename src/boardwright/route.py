@@ -28,6 +28,7 @@ from shapely import affinity
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
+from .errors import Usage
 from .model import Board, Pad
 
 
@@ -279,7 +280,8 @@ def net_classes(board: Board, project=None):
     default = classes.get("Default", {})
     assign = ns.get("netclass_assignments") or {}
     patterns = ns.get("netclass_patterns") or []
-    edge = j.get("board", {}).get("design_settings", {}).get("rules", {}).get("min_copper_edge_clearance")
+    rules = j.get("board", {}).get("design_settings", {}).get("rules", {})
+    edge, holes = rules.get("min_copper_edge_clearance"), rules.get("min_hole_to_hole")
     def pick(c, key, fallback):
         v = c.get(key)
         return v if v is not None else default.get(key, fallback)
@@ -299,6 +301,8 @@ def net_classes(board: Board, project=None):
                "pair_width": pick(c, "diff_pair_width", None), "pair_gap": pick(c, "diff_pair_gap", None)}
         if edge is not None:
             out["edge"] = max(edge, 0.2)
+        if holes is not None:
+            out["hole_to_hole"] = holes
         return out
     return lookup
 
@@ -326,6 +330,12 @@ def expand(m, board: Board, ignore=frozenset(), project=None) -> tuple[list, lis
     spec_defaults = getattr(m, "ROUTE_DEFAULTS", {})
     per_net = []
     for r in routes:                                  # each route takes its own net's class from the project
+        try:
+            na, nb = board.pad(r[0]).net, board.pad(r[1]).net
+        except KeyError as e:
+            raise Usage(f"ROUTES {r[0]} -> {r[1]}: no pad {e.args[0]} on the board") from e
+        if na != nb:
+            raise Usage(f"ROUTES {r[0]} -> {r[1]}: {r[0]} is on {na or 'no net'} and {r[1]} on {nb or 'no net'}")
         o = defaults_for(board, project, board.pad(r[0]).net)
         o.update(spec_defaults)
         o.update(r[2] if len(r) > 2 else {})

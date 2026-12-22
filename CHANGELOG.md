@@ -7,6 +7,23 @@ the command line).
 
 ## [Unreleased]
 
+### Changed
+- `existing apply` refuses `TRACKS` and `VIAS` that come nearer another net's
+  copper than the net classes allow, or a via whose hole is nearer another
+  than the project's hole-to-hole minimum, naming each as a `CLASH` (#307). It
+  wrote them and exited 0: a GND track across an LQFP-48's pads was 6 shorts
+  in KiCad's DRC. `--force` applies them anyway.
+- The agent skill says how to edit a KiCad file directly when boardwright has
+  no command for a change, and how to check it. It said to ask a person.
+
+### Fixed
+- `existing apply` writes the whole spec or nothing. A route that failed left
+  the nets in `RIPUP` without their tracks, and a refused `MOVE` left the
+  footprints in `REMOVE` gone, both after saying nothing was written. A board
+  saved by something else while `apply` ran was overwritten; it is refused.
+- A `ROUTES` entry whose pads are on two nets, or not on the board, is a usage
+  error (exit 64), not an internal one.
+
 ## [0.18.3] - 2026-12-11
 
 ### Fixed

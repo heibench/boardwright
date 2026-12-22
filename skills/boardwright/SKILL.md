@@ -98,7 +98,9 @@ Things to know before editing:
   refuses a net with tracks wider than its class, which it would narrow;
   draw those by hand, or pass `--force`.
   Zones are not refilled: refill before judging DRC.
-- `existing apply` is repeatable; running it twice adds nothing.
+- `existing apply` is repeatable; running it twice adds nothing. It writes
+  the whole spec or nothing, and refuses hand copper that touches another
+  net's; read each `CLASH` line and fix the spec rather than passing `--force`.
 - `existing apply` prints `STALE FILL` for new copper that lies in another
   net's saved zone fill. The fill in the file overlaps it until the zones are
   refilled and saved, and a DRC run with `--refill-zones` never sees that:
@@ -155,11 +157,27 @@ too: commit, read, baseline, then one change at a time.
    `SDA{slash}A4`, with the sheet path in front for a local label
    (`/SDA{slash}A4` on the root), so write the expected netlist that way.
 
-What boardwright can't do yet, so ask the person to do it in KiCad rather than
-editing the file by hand:
-- create a new sub-sheet, with one part on it, before `add` fills it;
-- place multi-unit parts, and connect pins of parts already on the sheet
+What boardwright has no command for yet:
+- creating a new sub-sheet, with one part on it, for `add` to fill;
+- placing multi-unit parts, and connecting pins of parts already on the sheet
   that have no stub.
+
+## When there is no command for it
+
+Edit the KiCad file directly, or with a script of your own; a missing command
+is no reason to stop. Then hold the edit to what boardwright's own are held to:
+
+1. Commit first, and see that KiCad does not have the file open (no
+   `~<name>.lck` beside it).
+2. Change only the blocks you mean to. Give each new item its own uuid.
+3. Read `git diff`: nothing else may have changed.
+4. Run KiCad on the result. For a schematic, ERC and the exported netlist,
+   compared with the ones from before; for a board, DRC with schematic parity
+   against the baseline.
+
+If KiCad will not load it, or shows a change you did not mean, put the file
+back from git. Ask the person when the choice is theirs, not because a command
+is missing.
 
 ## The board open in KiCad
 

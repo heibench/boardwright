@@ -184,6 +184,16 @@ place: commit before `apply` or `reroute`.
   `--refill-zones` checks a fresh fill and never sees it; a CI that checks the
   fill as committed can fail on it, and KiCad 10.0.8's own DRC of the saved
   file did not report it in testing.
+- `apply` writes the whole spec or nothing. Its steps edit a copy, and the
+  board is written once, at the end; a step that is refused or fails, or a
+  board saved by something else in the meantime, leaves the file as it was.
+- `apply` checks `TRACKS` and `VIAS` against the board as `MOVE` and `RIPUP`
+  leave it, and against each other: other nets' tracks, vias and pads at the
+  net classes' clearance, and a via's hole against every other round hole at
+  the project's hole-to-hole minimum (0.25 mm where it sets none). A clash is
+  listed and nothing is written (exit 1); `--force` applies it anyway. Slots,
+  keep-outs, the board edge and `.kicad_dru` rules are left to KiCad's DRC,
+  and `live apply` does not make this check.
 - `apply` checks every `VIAS` entry is `(net, x, y[, size, drill])` before
   it changes anything (exit 64 otherwise).
 - `apply` is repeatable: a track, via, text, zone or keepout it has already
