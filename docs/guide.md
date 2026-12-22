@@ -196,6 +196,10 @@ place: commit before `apply` or `reroute`.
   and `live apply` does not make this check.
 - `apply` checks every `VIAS` entry is `(net, x, y[, size, drill])` before
   it changes anything (exit 64 otherwise).
+- A `TRACKS` or `VIAS` entry exactly over one of the same net in another size
+  takes its place, and is named as `REPLACED`: that is how to widen a track. The
+  ends must be the track's own: over part of a track, or over several, the new
+  one lies on top.
 - `apply` is repeatable: a track, via, text, zone or keepout it has already
   written is dropped, even after KiCad has saved the board in its own layout. A `REMOVE` entry is the
   exception: once its footprint is gone it names nothing, which is refused

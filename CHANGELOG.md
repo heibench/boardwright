@@ -21,6 +21,9 @@ the command line).
   the nets in `RIPUP` without their tracks, and a refused `MOVE` left the
   footprints in `REMOVE` gone, both after saying nothing was written. A board
   saved by something else while `apply` ran was overwritten; it is refused.
+- `existing apply` with a track or via over one of another size replaces it
+  (#315). It dropped the new one as an exact duplicate and exited 0, so a track
+  asked for at 0.75 mm stayed 0.25.
 - A `ROUTES` entry whose pads are on two nets, or not on the board, is a usage
   error (exit 64), not an internal one.
 
