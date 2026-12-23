@@ -8,6 +8,7 @@ import zipfile
 
 import pytest
 from conftest import ROOT
+from test_pipeline import GATE_BOARDS
 
 from boardwright import cli, existing, live
 from boardwright.cli import main
@@ -48,9 +49,10 @@ def test_the_new_board_loop_is_the_one_ci_runs_to_pass():
     the KiCad pipeline job proves on the LDO example: gen, check, verify."""
     loop = [w[0] for w in _commands() if len(w) > 1 and w[1] == "DIR" and w[0] in ("gen", "check", "verify")]
     assert loop[:3] == ["gen", "check", "verify"]
+    assert "ldo_breakout" in GATE_BOARDS
     pipeline = (ROOT / "tests" / "test_pipeline.py").read_text()
-    assert re.search(r'main\(\["gen", str\(ldo_copy\)\]\) == 0\s+assert main\(\["check", str\(ldo_copy\)\]\) == 0'
-                     r'\s+assert main\(\["verify", str\(ldo_copy\)\]\) == 0', pipeline)
+    assert re.search(r'main\(\["gen", str\(board\)\]\) == 0\s+assert main\(\["check", str\(board\)\]\) == 0'
+                     r'\s+assert main\(\["verify", str\(board\)\]\) == 0', pipeline)
     check_yml = (ROOT / ".github" / "workflows" / "check.yml").read_text()
     assert "tests/test_pipeline.py" in check_yml and "Assert nothing skipped" in check_yml
 

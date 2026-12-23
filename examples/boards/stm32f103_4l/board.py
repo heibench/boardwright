@@ -152,6 +152,8 @@ TRACKS = [
     ("PA12", [(18.662, 32.75), (19.6, 32.75), (20.05, 32.3), (20.52, 32.3)], 0.2, "F.Cu"),
     ("PA11", [(18.662, 33.25), (19.6, 33.25), (20.05, 33.7), (20.52, 33.7)], 0.2, "F.Cu"),
     ("PA12", [(20.52, 31.38), (20.52, 32.3)], 0.2, "F.Cu"),            # D+ pull-up stub
+    # Keep OSC_IN on the crystal side of U1. Routing behind the pins exceeds REVIEW's 8 mm limit.
+    ("OSC_IN", [(7.12, 30.6), (7.12, 32.07), (7.7, 32.65), (8.6, 32.65), (9.2, 33.25), (10.338, 33.25)], 0.2, "F.Cu"),
     # OSC_OUT passes between the crystal's pads instead of going round it
     ("OSC_OUT", [(10.338, 33.75), (8.9, 33.75), (8.65, 33.5), (6.3, 33.5), (5.9, 33.9), (5.5, 34.35)], 0.2, "F.Cu"),
 ]

@@ -115,6 +115,8 @@ PLACE = {
     "R9": (22.5, 43, 0), "D2": (22.5, 45, 0), "R8": (22.5, 48.5, 0), "D1": (22.5, 50.5, 0),
     "J2": (2.6, 11, 0), "J3": (28.0, 11, 0), "J4": (10.2, 58, 90),
 }
+# At SW1 the importer widens PC13 from 0.12 to 0.15 mm. Reserve half the difference per side (#314).
+FR_MARGIN = 0.015
 FR_PASSES = 200
 FR_BOTTOM_COST = 20         # keep the autorouter on top; the bottom is the ground plane
 CLASSES = {"Default": (0.15, 0.2, 0.6, 0.3), "Power": (0.15, 0.3, 0.6, 0.3, ["VBUS", V, G])}
