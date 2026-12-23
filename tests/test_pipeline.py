@@ -1,23 +1,41 @@
-"""The whole loop on the LDO example: generate, KiCad gate, verify.
+"""Generate, run the KiCad gate and verify the LDO example.
+
+Set BOARDWRIGHT_ALL_EXAMPLES=1 for the full release check.
 
 Needs KiCad's libraries, kicad-cli and Freerouting; skipped where they are missing.
 """
 
+import os
+import shutil
+
 import pytest
-from conftest import needs_freerouting, needs_kicad, needs_libs
+from conftest import BOARDS, needs_freerouting, needs_kicad, needs_libs
 
 from boardwright.cli import main
+
+GATE_BOARDS = (sorted(p.parent.name for p in BOARDS.glob("*/board.py"))
+               if os.environ.get("BOARDWRIGHT_ALL_EXAMPLES") == "1" else ["ldo_breakout"])
+
+
+def _copy_board(tmp_path, name):
+    # Keep relative paths to examples/libs/ for the custom-library board.
+    d = tmp_path / "boards" / name
+    shutil.copytree(BOARDS / name, d, ignore=shutil.ignore_patterns("out", "boardwright_out", ".libmerge"))
+    shutil.copytree(BOARDS.parent / "libs", tmp_path / "libs")
+    return d
 
 
 @pytest.mark.kicad
 @needs_libs
 @needs_freerouting
 @needs_kicad
-def test_generate_gate_verify(ldo_copy):
-    assert main(["gen", str(ldo_copy)]) == 0
-    assert main(["check", str(ldo_copy)]) == 0
-    assert main(["verify", str(ldo_copy)]) == 0
-    assert (ldo_copy / "out" / "gerbers").is_dir()
+@pytest.mark.parametrize("name", GATE_BOARDS)
+def test_generate_gate_verify(tmp_path, name):
+    board = _copy_board(tmp_path, name)
+    assert main(["gen", str(board)]) == 0
+    assert main(["check", str(board)]) == 0
+    assert main(["verify", str(board)]) == 0
+    assert (board / "out" / "gerbers").is_dir()
 
 
 @needs_libs
@@ -35,13 +53,7 @@ def test_generate_without_kicad(ldo_copy):
 
 @needs_libs
 def test_place_with_a_custom_library(tmp_path):
-    import shutil
-
-    from conftest import ROOT
-
-    shutil.copytree(ROOT / "examples" / "boards" / "customlib_test", tmp_path / "boards" / "customlib_test")
-    shutil.copytree(ROOT / "examples" / "libs", tmp_path / "libs")
-    d = tmp_path / "boards" / "customlib_test"
+    d = _copy_board(tmp_path, "customlib_test")
     assert main(["place", str(d)]) == 0
     assert (d / "out" / "preview.svg").exists() or (d / "out" / "preview.png").exists()
     assert "Custom:MYLDO-3.3" in (d / "customlib_test.kicad_sch").read_text()
@@ -56,15 +68,11 @@ def test_place_with_a_custom_library(tmp_path):
 def test_module_keepout_matches_its_library_copy(tmp_path, spec):
     """KiCad's own check that a placed footprint (zones included) equals its library copy."""
     import json
-    import shutil
     import subprocess
-
-    from conftest import ROOT
 
     from boardwright import env
 
-    d = tmp_path / "esp32c3_min"
-    shutil.copytree(ROOT / "examples" / "boards" / "esp32c3_min", d)
+    d = _copy_board(tmp_path, "esp32c3_min")
     b = d / "board.py"
     # a geometry case: turned, the module's decouplers miss their REVIEW limits, which place now checks (#47)
     b.write_text(b.read_text().replace('"U1": (MX, MY, 0),', f'"U1": {spec},') + "\nREVIEW = {}\n")

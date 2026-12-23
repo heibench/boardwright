@@ -1,6 +1,7 @@
 name: Check
 
 on:
+  workflow_call:
   push:
     branches: [main]
   pull_request:
@@ -42,17 +43,18 @@ jobs:
       - run: just setup
       - run: just test
 
-  # The whole loop against a real KiCad 10 and Freerouting: generate the LDO
-  # example, run the KiCad gate, verify. The test skips where either is missing,
-  # so this job also asserts that it did not skip.
+  # Generate, gate and verify the LDO on branches and every example on release
+  # tags. The tests skip without KiCad or Freerouting, so reject skips here.
   kicad:
     name: KiCad pipeline
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # Allow for the dense boards and routing retries after KiCad setup (#314).
+    timeout-minutes: ${{ github.ref_type == 'tag' && 120 || 30 }}
     env:
+      BOARDWRIGHT_ALL_EXAMPLES: ${{ github.ref_type == 'tag' && '1' || '0' }}
       BOARDWRIGHT_FREEROUTING: java -Djava.awt.headless=true -jar ${{ github.workspace }}/.ci/freerouting.jar
       FREEROUTING_SHA256: f6f51bb02245e8e717f9359bd260cc9c5c0b1bc0acc8b7cb2cd5b8ffeb5de3c7
-      KICAD_DEB: 10.0.8~ubuntu24.04.1   # the PPA's build CI installed on 2026-11-17
+      KICAD_DEB: 10.0.9~ubuntu24.04.1   # noble PPA, 2026-12-23
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
@@ -118,7 +120,7 @@ jobs:
           echo "$FREEROUTING_SHA256  .ci/freerouting.jar" | sha256sum -c -
       - run: just setup
       - run: uv run boardwright doctor
-      - name: Generate, gate and verify the LDO example; schematic edits judged by KiCad
+      - name: Generate, gate and verify example boards; schematic edits judged by KiCad
         shell: bash  # -o pipefail, so tee does not hide a failure
         run: xvfb-run -a uv run pytest tests/test_pipeline.py tests/test_sch_repoint.py tests/test_sch_add.py tests/test_sch_subsheet.py tests/test_sch_move.py tests/test_update.py tests/test_clearance.py tests/test_multi_unit.py tests/test_stacked_no_connects.py tests/test_no_connect_names.py tests/test_slash_net_names.py -v -rs | tee pipeline.log
       - name: Assert nothing skipped
@@ -132,6 +134,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+      - if: needs.lint.result != 'success' || needs.test.result != 'success' || needs.kicad.result != 'success'
         run: exit 1
       - run: echo 'All checks passed'

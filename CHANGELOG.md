@@ -17,6 +17,10 @@ the command line).
   no command for a change, and how to check it. It said to ask a person.
 
 ### Fixed
+- Regenerating `stm32f103_min` keeps PC13 clear of the BOOT0 switch after
+  the importer widens the track to the board minimum. The four-layer
+  STM32 and RP2040 examples keep their crystal tracks within the length
+  limits. KiCad checks every regenerated example before a release (#314).
 - `existing apply` writes the whole spec or nothing. A route that failed left
   the nets in `RIPUP` without their tracks, and a refused `MOVE` left the
   footprints in `REMOVE` gone, both after saying nothing was written. A board

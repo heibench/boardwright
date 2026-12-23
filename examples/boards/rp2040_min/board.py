@@ -130,11 +130,18 @@ PLACE = {
     "R8": (10, 24, 0), "D1": (10, 27, 0),
     "R9": (45, 35, 0), "D2": (49, 35, 0),
 }
-TRACKS = [   # USB D+/D- from the series resistors to pins 47/46: mirrored, equal length
+TRACKS = [
+    # USB D+/D- from the series resistors to pins 47/46: mirrored, equal length
     ("USB_DP", [(30.6, 14.11), (30.6, 14.6), (31.0, 15.0), (31.0, 20.562)], 0.2, "F.Cu"),
     ("USB_DM", [(31.8, 14.11), (31.8, 14.6), (31.4, 15.0), (31.4, 20.562)], 0.2, "F.Cu"),
+    # Keep XIN on the front, between the crystal pads. The detour via the back exceeded 14 mm (#314).
+    ("XIN", [(29.4, 27.4375), (29.4, 28.95), (28.65, 29.7), (26.75, 29.7), (26.5, 29.95),
+             (26.5, 31.25), (25.4, 32.35), (24.5, 32.35), (24.13, 31.98), (23, 31.98)], 0.2, "F.Cu"),
+    ("XOUT_R", [(29.8, 27.4375), (29.8, 29.05), (31.06, 30.31), (31.5, 30.31)], 0.2, "F.Cu"),
 ]
 FR_PASSES = 200
+FR_BOTTOM_COST = 2.0   # all nets routed at 2.0, six open at 2.5 (devlog 02)
+FR_TIMEOUT = 3600   # Freerouting 2.5.0 took 34 minutes on this board (devlog 02).
 # Freerouting necks tracks at the QFN; widening them back to 0.15 mm ate the
 # clearance (0.1466 mm). 0.127 mm (5 mil) is the fab minimum, so allow it.
 RULES = {"min_track_width": 0.127}
