@@ -96,4 +96,6 @@ def check(spec) -> dict:
                   and all(_is(x, t) for x, (_lb, t) in zip(e, row)))
             if not ok:
                 raise Usage(f"REVIEW {key}: entry {e!r} is not {shape}")
+            if key == "near" and any("." not in pad for pad in e[:2]):
+                raise Usage(f"REVIEW near: entry {e!r} needs both pads in REF.PAD form")
     return {k: v for k, v in spec.items() if v is not None and v is not False}
