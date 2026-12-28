@@ -153,15 +153,28 @@ _ITEMS = ("property", "fp_text", "fp_text_box", "fp_line", "fp_arc", "fp_circle"
 _CHAMFER = {"top_left": "bottom_left", "bottom_left": "top_left", "top_right": "bottom_right", "bottom_right": "top_right"}
 
 
-def _mirror_text(item: str) -> str:
-    """A text item with `mirror` added to its justification, as on the back."""
+def _mirror_text(item: str, back: bool) -> str:
+    """Mirror text on the back and keep its other justification on either side."""
     blocks = copper.blocks(item, ("effects",))
+    if not blocks and not back:
+        # Undo the inline effects added below to a property with no effects.
+        inline = " (effects (justify mirror))"
+        end = item.rstrip().rfind(")")
+        return item[:end].removesuffix(inline) + item[end:]
     if not blocks and "(effects" not in item:   # placed text with no effects: KiCad mirrors back text all the same
         return item[:item.rstrip().rfind(")")] + " (effects (justify mirror))" + item[item.rstrip().rfind(")"):]
     es, ee = blocks[0]
     eff = item[es:ee]
     j = re.search(r"\(justify([^()]*)\)", eff)
-    if j:
+    if not back:
+        if not j or "mirror" not in j.group(1).split():
+            return item
+        alignment = " ".join(w for w in j.group(1).split() if w != "mirror")
+        if alignment:
+            eff = eff[:j.start()] + f"(justify {alignment})" + eff[j.end():]
+        else:
+            eff = eff[:j.start()].rstrip() + eff[j.end():]
+    elif j:
         if "mirror" not in j.group(1).split():
             eff = eff[:j.end() - 1] + " mirror" + eff[j.end() - 1:]
     elif "\n" in eff.strip("\n\t"):
@@ -173,15 +186,20 @@ def _mirror_text(item: str) -> str:
 
 
 def flip(fp: str, layers: int) -> str:
-    """A front footprint block of a board fresh from `create` turned over onto
-    the back, in place, as KiCad's Flip stores it (kicad-tools 0.29 checked its
+    """A footprint block at the origin turned over to the opposite side
+    in place, as KiCad's Flip stores it (kicad-tools 0.29 checked its
     own version of these rules against pcbnew 10.0.6): F.*/B.* layers swapped;
     the footprint-local geometry mirrored in y, including its zones, which KiCad
     keeps board-absolute: `create` puts the footprint at (0, 0), where the two
     frames are the same; a pad's absolute angle a becomes 2r - a and a text's
-    180 + 2r - a (r the footprint's angle), and texts are mirrored. `layers` is
+    180 + 2r - a (r the footprint's angle), and texts mirror on the back. `layers` is
     the board's number of copper layers, through which inner copper mirrors."""
     from .update import _flip_box_angle, _flip_layers
+
+    front = '\n\t\t(layer "F.Cu")'
+    back = '\n\t\t(layer "B.Cu")'
+    to_back = back not in fp
+    fp = fp.replace(front, back, 1) if to_back else fp.replace(back, front, 1)
 
     at = re.search(r"\n\t\t\(at ([-\d.]+) ([-\d.]+)(?: ([-\d.]+))?\)", fp)
     r = float(at.group(3) or 0)
@@ -211,15 +229,14 @@ def flip(fp: str, layers: int) -> str:
                               lambda m: "(chamfer " + " ".join(_CHAMFER.get(w, w) for w in m.group(1).split()) + ")", rest)
                 item = head + rest
             else:
-                item = _mirror_text(head + rest)
+                item = _mirror_text(head + rest, to_back)
         else:
             item = re.sub(r"\((start|end|mid|center|xy) ([-\d.]+) ([-\d.]+)", neg, item)
             if kind == "fp_text_box":
-                item = _mirror_text(_flip_box_angle(item))
+                item = _mirror_text(_flip_box_angle(item), to_back)
         out.append(fp[last:s] + item)
         last = e
-    fp = "".join(out) + fp[last:]
-    return re.sub(r'(\n\t\t\(layer )"F\.Cu"\)', r'\1"B.Cu")', fp, count=1)
+    return "".join(out) + fp[last:]
 
 
 def set_pad_nets(pcb_path: Path, nets) -> None:
